@@ -210,6 +210,71 @@ test("a failed search says why in its own words", async ({ page }) => {
   await expect(page).toHaveScreenshot("palette-web-failed.png");
 });
 
+/**
+ * The answer has no input, so focus sits on `body` after the window is
+ * refocused or a click lands on plain text. Escape still goes back one step to
+ * the root Palette rather than doing nothing or dismissing the window.
+ */
+test("Escape goes back from an answer even with focus on the page body", async ({ page }) => {
+  const input = await open(page);
+  await page.setViewportSize({ width: 640, height: VIEW_HEIGHT });
+  await input.fill("!s what happened in the chiefs game");
+  await input.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Answered");
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.keyboard.press("Escape");
+
+  await expect(page.getByTestId("findings")).toHaveCount(0);
+  await expect(page.getByPlaceholder("Search")).toBeVisible();
+  await expect(page.getByPlaceholder("Search")).toHaveValue("");
+});
+
+/**
+ * ADR-0042 as amended: `!s` keeps its own click-away setting, off by default,
+ * while `!c` keeps its default-on setting. Footers state only what applies.
+ */
+test("a search answer does not stay open by default, and Settings can pin it", async ({ page }) => {
+  const input = await open(page);
+  await page.setViewportSize({ width: 640, height: VIEW_HEIGHT });
+  await input.fill("!s ferrari in f1");
+  await input.press("Enter");
+  await expect(page.getByText("Esc to go back", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Stays open when you click away/)).toHaveCount(0);
+
+  await page.setViewportSize({ width: 880, height: 620 });
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "Web Search" }).click();
+  const pin = page.getByRole("switch", { name: "Keep search answers open when you click away" });
+  await expect(pin).not.toBeChecked();
+  await pin.click();
+  await expect(pin).toBeChecked();
+
+  // `!c`'s own switch is untouched by the search one.
+  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "Keep answers open when you click away" }),
+  ).toBeChecked();
+});
+
+/** Pinned by the user, a search answer says so, as a `!c` answer does. */
+test("a pinned search answer says it stays open", async ({ page }) => {
+  await page.goto("/?window=palette");
+  await page.evaluate(() => {
+    const m = (window as unknown as {
+      __takyon_mock: Mock & { setStoredPreference: (p: { pinSearch: boolean }) => void };
+    }).__takyon_mock;
+    m.setStoredPreference({ pinSearch: true });
+    m.emitShow();
+  });
+  const input = page.getByPlaceholder("Search");
+  await page.setViewportSize({ width: 640, height: VIEW_HEIGHT });
+  await input.fill("!s ferrari in f1");
+  await input.press("Enter");
+  await expect(page.getByText("Stays open when you click away · Esc to go back")).toBeVisible();
+});
+
 test.describe("the Web Search settings page", () => {
   test.use({ viewport: { width: 880, height: 620 } });
 

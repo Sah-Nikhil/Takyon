@@ -706,6 +706,7 @@ let snapshot: SettingsSnapshot = {
   filesBangless: false,
   filesFallback: false,
   pinAnswers: true,
+  pinSearch: false,
   filesRoots: ["C:\\Users\\you\\Documents", "C:\\Programming"],
   filesExcludes: ["node_modules", ".git", "target"],
 };
@@ -1567,6 +1568,10 @@ export const mock = {
   setPinAnswers: async (on: boolean) => {
     if (preferenceFailure !== null) throw new Error(preferenceFailure);
     snapshot = { ...snapshot, pinAnswers: on };
+  },
+  setPinSearch: async (on: boolean) => {
+    if (preferenceFailure !== null) throw new Error(preferenceFailure);
+    snapshot = { ...snapshot, pinSearch: on };
   },
   setFilesRoots: async (roots: string[], excludes: string[]) => {
     snapshot = { ...snapshot, filesRoots: roots, filesExcludes: excludes };

@@ -11,6 +11,34 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+/**
+ * Compact action with an accessible name and native tooltip.
+ * Outlined rounded square, Agents' reorder arrows' style, so Settings has one icon button.
+ */
+export function IconAction({ label, onClick, disabled, children }: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-edge text-fg/80 transition-colors hover:bg-row-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:border-seam disabled:text-fg/20 disabled:hover:bg-transparent">
+      {children}
+    </button>
+  );
+}
+
+/** "Opens a page" glyph. Hand-drawn: Phosphor's duotone caret fills into a play triangle. */
+export function ChevronRight() {
+  return (
+    <svg aria-hidden viewBox="0 0 12 12" className="size-3.5" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.5 2.5 8 6l-3.5 3.5" />
+    </svg>
+  );
+}
+
 /** How long "Applied" stays up. Long enough to read, short enough not to nag. */
 const APPLIED_MS = 1400;
 

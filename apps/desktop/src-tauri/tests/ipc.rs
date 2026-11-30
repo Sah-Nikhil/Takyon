@@ -112,7 +112,7 @@ fn call(webview: &tauri::WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> 
 }
 
 /// `interface SettingsSnapshot` in `packages/shared/src/ipc.ts`.
-const SNAPSHOT_KEYS: [&str; 18] = [
+const SNAPSHOT_KEYS: [&str; 19] = [
     "reduceMotion",
     "calcPolicy",
     "recents",
@@ -131,6 +131,7 @@ const SNAPSHOT_KEYS: [&str; 18] = [
     "filesRoots",
     "filesExcludes",
     "pinAnswers",
+    "pinSearch",
 ];
 
 /// A mock app managing only a `Prefs`, for the settings commands.

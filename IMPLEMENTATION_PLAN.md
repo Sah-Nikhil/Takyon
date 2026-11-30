@@ -701,10 +701,12 @@ default, `"@ask"` is `!c`'s model) and `searchDefaults` (each driver's
 `search_model()`), written by `set_search_model(agent, model)`. `!s` only;
 `agent_ask` never reads them.
 
-`SettingsSnapshot` gains `pinAnswers` (default true), written by
-`set_pin_answers(on)` and cached in `window::PIN_ANSWERS`. While it is on and the
-open View is `ask` or `web`, `Focused(false)` does not hide the Palette, and the
-hotkey focuses a visible, unfocused Palette instead of hiding it (ADR-0042).
+`SettingsSnapshot` gains `pinAnswers` (`!c`, default true) and `pinSearch`
+(`!s`, default false), written by `set_pin_answers(on)` and `set_pin_search(on)`
+and cached in `window::PIN_ANSWERS` and `window::PIN_SEARCH`. While the open
+View's own switch is on (`ask` → `pinAnswers`, `web` → `pinSearch`),
+`Focused(false)` does not hide the Palette, and the hotkey focuses a visible,
+unfocused Palette instead of hiding it (ADR-0042, amended).
 
 **`file_index_status` is not a field on `QueryResult`.** The state changes on the
 walk's schedule rather than the user's, so riding the keystroke path would ship

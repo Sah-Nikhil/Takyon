@@ -311,6 +311,11 @@ export const PAGES: SettingsPage[] = [
         label: "Only the question, and only on Enter",
         keywords: ["network", "privacy", "outbound", "adr-0002", "offline"],
       },
+      {
+        id: "pin-search",
+        label: "Keep search answers open when you click away",
+        keywords: ["pin", "persistent", "stay open", "click away", "focus", "!s", "dismiss"],
+      },
     ],
   },
   {

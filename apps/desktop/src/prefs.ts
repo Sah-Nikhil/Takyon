@@ -43,6 +43,7 @@ let current: SettingsSnapshot = {
   filesBangless: false,
   filesFallback: false,
   pinAnswers: true,
+  pinSearch: false,
   filesRoots: [],
   filesExcludes: [],
 };
@@ -171,6 +172,11 @@ export async function setFilesFallback(on: boolean): Promise<void> {
 export async function setPinAnswers(on: boolean): Promise<void> {
   await api.setPinAnswers(on);
   current = { ...current, pinAnswers: on };
+}
+
+export async function setPinSearch(on: boolean): Promise<void> {
+  await api.setPinSearch(on);
+  current = { ...current, pinSearch: on };
 }
 
 export async function setFilesRoots(roots: string[], excludes: string[]): Promise<void> {

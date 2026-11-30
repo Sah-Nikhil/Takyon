@@ -518,8 +518,14 @@ export function Palette() {
         // whole Palette from an open menu loses the query as well as the menu.
         if (menu) return; // ActionMenu stops propagation and handles its own.
         // Same rule one level up: a surface goes back to the search that opened
-        // it rather than dismissing the window.
-        if (view) return; // ClipboardHistory stops propagation and handles its own.
+        // it. Each View handles its own Escape and stops it; one reaching here
+        // came from `body` (e.g. a `!s` answer, which has no input), so go back.
+        if (view) {
+          if (e.defaultPrevented) return;
+          e.preventDefault();
+          closeView();
+          return;
+        }
         e.preventDefault();
         void api.dismiss();
       }
@@ -534,7 +540,7 @@ export function Palette() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [menu, view]);
+  }, [menu, view, closeView]);
 
   /*
     Modifier accelerators, matching Rust's `actions::for_modifiers`.

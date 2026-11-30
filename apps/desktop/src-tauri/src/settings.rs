@@ -49,8 +49,10 @@ pub struct Snapshot {
     pub files_bangless: bool,
     /// Whether Windows Search answers outside the roots. Default off (task 9).
     pub files_fallback: bool,
-    /// Whether a `!c` or `!s` answer stays open on a click away. Default on.
+    /// Whether a `!c` answer stays open on a click away. Default on.
     pub pin_answers: bool,
+    /// Whether a `!s` answer stays open on a click away. Default off.
+    pub pin_search: bool,
     /// Indexed roots, and the names skipped inside them (TBC-0005). Both
     /// user-editable, and both shown with the live entry count beside them.
     pub files_roots: Vec<String>,
@@ -142,6 +144,7 @@ impl Snapshot {
             files_bangless: prefs::flag(prefs, prefs::FILES_BANGLESS, false),
             files_fallback: prefs::flag(prefs, prefs::FILES_FALLBACK, false),
             pin_answers: prefs::flag(prefs, prefs::PIN_ANSWERS, true),
+            pin_search: prefs::flag(prefs, prefs::PIN_SEARCH, false),
             files_roots: stored_roots(prefs)
                 .include
                 .iter()
@@ -240,13 +243,23 @@ pub fn set_files_fallback(
     }
 }
 
-/// Whether a `!c` or `!s` answer stays open when focus leaves (ADR-0042).
+/// Whether a `!c` answer stays open when focus leaves (ADR-0042).
 #[tauri::command]
 pub fn set_pin_answers(on: bool, prefs: tauri::State<'_, Arc<Prefs>>) -> Result<(), String> {
     prefs
         .set(prefs::PIN_ANSWERS, if on { "1" } else { "0" })
         .map_err(|e| e.to_string())?;
     crate::window::set_pin_answers(on);
+    Ok(())
+}
+
+/// Whether a `!s` answer stays open when focus leaves (ADR-0042, amended).
+#[tauri::command]
+pub fn set_pin_search(on: bool, prefs: tauri::State<'_, Arc<Prefs>>) -> Result<(), String> {
+    prefs
+        .set(prefs::PIN_SEARCH, if on { "1" } else { "0" })
+        .map_err(|e| e.to_string())?;
+    crate::window::set_pin_search(on);
     Ok(())
 }
 
@@ -576,6 +589,7 @@ mod tests {
                 "filesFallback",
                 "filesRoots",
                 "pinAnswers",
+                "pinSearch",
                 "placement",
                 "recents",
                 "reduceMotion",

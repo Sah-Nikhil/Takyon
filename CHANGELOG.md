@@ -22,7 +22,8 @@ releasing, since `bun run release` publishes only a `## v{version}` section.
 - **Skipped while unavailable.** An Agent that just failed is asked last until its usage window resets, so the next `!c` names and asks the one that can answer straight away.
 - **Faster `!s`.** Pages are read for at most 3.5 seconds instead of waiting for the slowest one, an Exa key skips page reading entirely, and site icons load beside the answer.
 - **A model for `!s`.** Each Agent writes `!s` answers with its own fast model by default (`haiku`, `gpt-6-luna`, `opencode/big-pickle`). Settings › Agents switches it, including back to the `!c` model.
-- **Answers stay open.** A `!c` or `!s` answer stays on screen when you click into another window, so you can copy from it. The hotkey brings it back to the front. Settings › Agents turns this off.
+- **Answers stay open.** A `!c` answer stays on screen when you click into another window, so you can copy from it. The hotkey brings it back to the front. Settings › Agents turns this off; `!s` answers have their own switch in Settings › Web Search, off by default.
+- **Escape from a search answer.** Escape goes back from a `!s` answer to the Palette even when nothing inside it has focus.
 - **opencode 2.** `!c` and `!s` work with opencode 2.4, which refused the flags Takyon used to send.
 - **Release notes in Settings.** Settings › About › Release notes lists what changed in recent versions, offline.
 - **A quieter "See what's new".** After an update, the Palette shows the row on the next two summons, then retires it.

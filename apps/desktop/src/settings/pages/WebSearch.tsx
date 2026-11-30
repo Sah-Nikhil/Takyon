@@ -11,13 +11,16 @@ import { useCallback, useEffect, useState } from "react";
 import type { WebSettings } from "@takyon/shared";
 
 import * as api from "@/api";
-import { Group, Row } from "../controls";
+import { preferences, refresh, setPinSearch } from "@/prefs";
+import { Group, Row, Switch, useApplied } from "../controls";
 
 export function WebSearch() {
   const [settings, setSettings] = useState<WebSettings | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [pinned, setPinned] = useState(() => preferences().pinSearch);
+  const pinApplied = useApplied(setPinSearch, async () => (await refresh()).pinSearch);
 
   // `then` rather than `await` in the effect body, the shape `Agents.tsx` uses:
   // a synchronous `setState` inside an effect is a cascading render.
@@ -135,6 +138,22 @@ export function WebSearch() {
           description={`Typing !s sends nothing. On Enter the question goes to ${provider} when a key is stored and ${keyless} otherwise, the pages it names are read, and their text goes to whichever Agent is first in Settings → Agents. A line without a Bang never leaves this machine.`}
         >
           <span className="text-[12.5px] text-fg/56">ADR-0002</span>
+        </Row>
+      </Group>
+
+      <Group title="Answer">
+        <Row
+          id="pin-search"
+          label="Keep search answers open when you click away"
+          applied={pinApplied.applied}
+          error={pinApplied.error}
+          description="Off by default: a !s answer closes like the launcher when you click away. On, it stays on screen while you work in the window behind; the hotkey brings it back, Esc goes back to the Palette. !c answers have their own switch under Agents."
+        >
+          <Switch
+            label="Keep search answers open when you click away"
+            checked={pinned}
+            onChange={(on) => void pinApplied.apply(on, setPinned)}
+          />
         </Row>
       </Group>
     </div>
