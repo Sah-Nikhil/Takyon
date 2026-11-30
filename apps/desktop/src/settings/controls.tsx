@@ -11,6 +11,21 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+/** Compact action with an accessible name and native tooltip. */
+export function IconAction({ label, onClick, disabled, children }: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-control text-fg/80 transition-colors hover:bg-row-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-30 disabled:hover:bg-control">
+      {children}
+    </button>
+  );
+}
+
 /** How long "Applied" stays up. Long enough to read, short enough not to nag. */
 const APPLIED_MS = 1400;
 

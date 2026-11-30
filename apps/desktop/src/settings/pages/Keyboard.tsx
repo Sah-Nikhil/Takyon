@@ -14,11 +14,12 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { HotkeyStatus } from "@takyon/shared";
 import * as api from "@/api";
 import { Select } from "@/components/Select";
 import { preferences, setSuperHotkey } from "@/prefs";
-import { Group, Row, Switch } from "../controls";
+import { Group, IconAction, Row, Switch } from "../controls";
 
 /** Matches Rust's `hotkey::DEFAULT_ACCELERATOR`; the reset button offers it. */
 const DEFAULT = "Alt+Space";
@@ -96,14 +97,9 @@ export function Keyboard() {
           onChange={(next) => next && void bind(next)}
           className="w-48"
         />
-        <button
-          type="button"
-          onClick={() => void bind(DEFAULT)}
-          disabled={live === DEFAULT}
-          className="rounded-control px-2 py-1 text-[12.5px] text-fg/64 transition-colors hover:bg-row-hover hover:text-fg/86 disabled:opacity-30 disabled:hover:bg-transparent"
-        >
-          Reset
-        </button>
+        <IconAction label="Reset hotkey" onClick={() => void bind(DEFAULT)} disabled={live === DEFAULT}>
+          <ArrowCounterClockwise size={18} weight="duotone" aria-hidden />
+        </IconAction>
       </Row>
 
       <Row

@@ -12,10 +12,11 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { FileIndexReport } from "@takyon/shared";
 import * as api from "@/api";
 import { preferences, refresh, setFilesBangless, setFilesFallback } from "@/prefs";
-import { Confirm, Group, Row, Switch, useApplied } from "../controls";
+import { Confirm, Group, IconAction, Row, Switch, useApplied } from "../controls";
 
 /** How often the index status is re-read while the page is open. */
 const POLL_MS = 2000;
@@ -160,7 +161,9 @@ export function FileSearch() {
           label="Reset to defaults"
           description="Puts the scopes and ignore patterns back to the ones Takyon picks for this machine, and turns both switches above off."
         >
-          <Action onClick={() => setPendingReset(true)}>Reset</Action>
+          <IconAction label="Reset File Search to defaults" onClick={() => setPendingReset(true)}>
+            <ArrowCounterClockwise size={18} weight="duotone" aria-hidden />
+          </IconAction>
         </Row>
       </Group>
 

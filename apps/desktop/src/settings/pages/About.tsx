@@ -13,10 +13,11 @@
  */
 
 import { useCallback, useContext, useEffect, useState } from "react";
+import { ArrowClockwise, CaretRight } from "@phosphor-icons/react";
 import { Lockup } from "@/components/Lockup";
 import * as api from "@/api";
 import type { HotkeyStatus, UpdateCheck } from "@takyon/shared";
-import { Group, Row, Switch, useApplied } from "../controls";
+import { Group, IconAction, Row, Switch, useApplied } from "../controls";
 import { CrumbContext } from "../crumb";
 import { parseSection } from "../releaseNotes";
 import { Licences } from "./Licences";
@@ -104,14 +105,16 @@ export function About() {
 
       <Group title="Updates">
         <Row id="updates" label="Software update" description={describe(check, busy)} error={error}>
-          <button
+          {available ? <button
             type="button"
             disabled={busy !== null}
-            onClick={() => void (available ? install() : runCheck())}
+            onClick={() => void install()}
             className="rounded-control bg-control px-2.5 py-1 text-[12.5px] text-fg/86 transition-colors hover:text-fg disabled:opacity-50 disabled:hover:text-fg/86"
           >
-            {available ? "Install and restart" : "Check for updates"}
-          </button>
+            Install and restart
+          </button> : <IconAction label="Check for updates" onClick={() => void runCheck()} disabled={busy !== null}>
+            <ArrowClockwise size={18} weight="duotone" aria-hidden />
+          </IconAction>}
         </Row>
         {available?.notes && (
           <div className="px-3.5 py-3">
@@ -127,14 +130,9 @@ export function About() {
           label="Release notes"
           description="What changed in recent versions, one line per feature. Reads the notes bundled with this copy, so it works offline."
         >
-          <button
-            type="button"
-            onClick={openReleases}
-            aria-label="View release notes"
-            className="rounded-control bg-control px-2.5 py-1 text-[12.5px] text-fg/86 transition-colors hover:text-fg"
-          >
-            View
-          </button>
+          <IconAction label="View release notes" onClick={openReleases}>
+            <CaretRight size={18} weight="duotone" aria-hidden />
+          </IconAction>
         </Row>
         <Row
           id="update-auto"
@@ -185,14 +183,9 @@ export function About() {
           label="Third-party licences"
           description="Search dependencies listed in Takyon's bundled notices. Read their licence texts offline."
         >
-          <button
-            type="button"
-            onClick={openLicences}
-            aria-label="View third-party licences"
-            className="rounded-control bg-control px-2.5 py-1 text-[12.5px] text-fg/86 transition-colors hover:text-fg"
-          >
-            View
-          </button>
+          <IconAction label="View third-party licences" onClick={openLicences}>
+            <CaretRight size={18} weight="duotone" aria-hidden />
+          </IconAction>
         </Row>
       </Group>
     </>

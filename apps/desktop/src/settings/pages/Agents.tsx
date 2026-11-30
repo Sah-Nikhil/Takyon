@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { ArrowClockwise } from "@phosphor-icons/react";
 import type { AgentKind, AgentSettings, AgentSnapshot, PathReport } from "@takyon/shared";
 import { SEARCH_MODEL_SAME } from "@takyon/shared";
 
@@ -28,7 +29,7 @@ import {
   versionLabel,
 } from "@/agents/status";
 import { Select } from "@/components/Select";
-import { Group, Row, Switch, useApplied } from "../controls";
+import { Group, IconAction, Row, Switch, useApplied } from "../controls";
 
 /** Shown while `agent_settings` is still out. Rust's order, same reason. */
 const DEFAULT_ORDER: AgentKind[] = ["claude", "codex", "opencode"];
@@ -106,13 +107,11 @@ export function Agents() {
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={probe}
-            className="ms-4 shrink-0 rounded-md border border-edge px-2.5 py-1 text-[12px] text-fg/80 hover:text-fg"
-          >
-            {snapshots === null ? "Checking…" : "Check again"}
-          </button>
+          <div className="ms-4">
+            <IconAction label="Check again" onClick={probe} disabled={snapshots === null}>
+              <ArrowClockwise size={18} weight="duotone" aria-hidden />
+            </IconAction>
+          </div>
         </div>
         {order.map((agent, i) => (
           <AgentRow
