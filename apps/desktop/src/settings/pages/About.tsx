@@ -13,11 +13,11 @@
  */
 
 import { useCallback, useContext, useEffect, useState } from "react";
-import { ArrowClockwise, CaretRight } from "@phosphor-icons/react";
+import { ArrowClockwise } from "@phosphor-icons/react";
 import { Lockup } from "@/components/Lockup";
 import * as api from "@/api";
 import type { HotkeyStatus, UpdateCheck } from "@takyon/shared";
-import { Group, IconAction, Row, Switch, useApplied } from "../controls";
+import { ChevronRight, Group, IconAction, Row, Switch, useApplied } from "../controls";
 import { CrumbContext } from "../crumb";
 import { parseSection } from "../releaseNotes";
 import { Licences } from "./Licences";
@@ -113,7 +113,7 @@ export function About() {
           >
             Install and restart
           </button> : <IconAction label="Check for updates" onClick={() => void runCheck()} disabled={busy !== null}>
-            <ArrowClockwise size={18} weight="duotone" aria-hidden />
+            <ArrowClockwise size={16} weight="duotone" aria-hidden />
           </IconAction>}
         </Row>
         {available?.notes && (
@@ -131,7 +131,7 @@ export function About() {
           description="What changed in recent versions, one line per feature. Reads the notes bundled with this copy, so it works offline."
         >
           <IconAction label="View release notes" onClick={openReleases}>
-            <CaretRight size={18} weight="duotone" aria-hidden />
+            <ChevronRight />
           </IconAction>
         </Row>
         <Row
@@ -184,7 +184,7 @@ export function About() {
           description="Search dependencies listed in Takyon's bundled notices. Read their licence texts offline."
         >
           <IconAction label="View third-party licences" onClick={openLicences}>
-            <CaretRight size={18} weight="duotone" aria-hidden />
+            <ChevronRight />
           </IconAction>
         </Row>
       </Group>

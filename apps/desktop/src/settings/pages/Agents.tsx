@@ -109,7 +109,7 @@ export function Agents() {
           </div>
           <div className="ms-4">
             <IconAction label="Check again" onClick={probe} disabled={snapshots === null}>
-              <ArrowClockwise size={18} weight="duotone" aria-hidden />
+              <ArrowClockwise size={16} weight="duotone" aria-hidden />
             </IconAction>
           </div>
         </div>

@@ -98,7 +98,7 @@ export function Keyboard() {
           className="w-48"
         />
         <IconAction label="Reset hotkey" onClick={() => void bind(DEFAULT)} disabled={live === DEFAULT}>
-          <ArrowCounterClockwise size={18} weight="duotone" aria-hidden />
+          <ArrowCounterClockwise size={16} weight="duotone" aria-hidden />
         </IconAction>
       </Row>
 

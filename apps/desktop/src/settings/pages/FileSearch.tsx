@@ -162,7 +162,7 @@ export function FileSearch() {
           description="Puts the scopes and ignore patterns back to the ones Takyon picks for this machine, and turns both switches above off."
         >
           <IconAction label="Reset File Search to defaults" onClick={() => setPendingReset(true)}>
-            <ArrowCounterClockwise size={18} weight="duotone" aria-hidden />
+            <ArrowCounterClockwise size={16} weight="duotone" aria-hidden />
           </IconAction>
         </Row>
       </Group>
