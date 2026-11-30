@@ -24,7 +24,7 @@ param(
     [string]$Hotkey = "Ctrl+Alt+Shift+F9",
     [string]$Installed = "D:\Takyon\takyon.exe",
     [int]$AnswerSeconds = 30,
-    # A, B, C, E: the phases to run. E is the pinned answer (ADR-0042).
+    # F checks Search click-away separately from Ask.
     [string[]]$Only = @("A", "B", "C", "E")
 )
 
@@ -295,6 +295,28 @@ try {
     Check (-not (Test-PaletteVisible $app.Id)) "E.5 with the setting off, the answer closed on a click away"
     Stop-Process -Id $away.Id -Force -ErrorAction SilentlyContinue
   }
+  if ($Only -contains "F") {
+    foreach ($pin in 0, 1) {
+      Set-Prefs @{ "palette.pinSearch" = "$pin"; "palette.pinAnswers" = "1" }
+      $app = Start-UnderTest "f$pin"
+      Reset-Input
+      Send-Text "!s population of iceland"
+      Send-Key $VK.Enter 600
+      Start-Sleep -Seconds 3
+      Save-Shot "f$pin-search"
+      $away = Start-Elsewhere
+      Start-Sleep -Seconds 2
+      Check ((Get-FrontName) -ne "takyon") "F.$pin focus moved away"
+      Check ((Test-PaletteVisible $app.Id) -eq ($pin -eq 1)) "F.$pin Search visibility matches its switch"
+      if ($pin -eq 1) {
+        Send-Chord @($VK.Ctrl, $VK.Alt, $VK.Shift) $VK.F9
+        Check ((Get-FrontName) -eq "takyon") "F.1 hotkey refocuses pinned Search"
+      }
+      Stop-Process -Id $away.Id -Force -ErrorAction SilentlyContinue
+      Stop-Process -Id $app.Id -Force; $app = $null
+      Start-Sleep -Milliseconds 800
+    }
+  }
 }
 finally {
     if ($app) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
@@ -305,3 +327,4 @@ finally {
     }
 }
 Write-Output "$failures automated check(s) failed. Read the shots in $OutDir against docs/verify/v0.11.2.md."
+if ($failures -gt 0) { exit 1 }

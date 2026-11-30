@@ -171,10 +171,12 @@ export interface SettingsSnapshot {
    */
   filesFallback: boolean;
   /**
-   * Whether a `!c` or `!s` answer stays open when you click away (ADR-0042).
+   * Whether a `!c` answer stays open when you click away (ADR-0042).
    * Default on. The plain list still closes on a click away (ADR-0001).
    */
   pinAnswers: boolean;
+  /** Whether a `!s` answer stays open when you click away. Default off. */
+  pinSearch: boolean;
   /** Indexed roots, and the names skipped inside them (TBC-0005). */
   filesRoots: string[];
   filesExcludes: string[];

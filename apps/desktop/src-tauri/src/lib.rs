@@ -759,6 +759,7 @@ pub fn run() {
             settings::set_files_bangless,
             settings::set_files_fallback,
             settings::set_pin_answers,
+            settings::set_pin_search,
             settings::set_files_roots,
             settings::reset_files_roots,
             settings::opened_count,

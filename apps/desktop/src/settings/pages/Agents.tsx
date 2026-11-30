@@ -157,7 +157,7 @@ export function Agents() {
           label="Keep answers open when you click away"
           applied={pinApplied.applied}
           error={pinApplied.error}
-          description="A !c or !s answer stays on screen while you copy from it or work in the window behind. Press the hotkey to bring it back to the front, Esc to close it. The plain launcher still closes when you click away."
+          description="A !c answer stays on screen while you copy from it or work in the window behind. Press the hotkey to bring it back to the front, Esc to go back to the Palette. The plain launcher still closes when you click away; !s has its own switch under Web Search."
         >
           <Switch
             label="Keep answers open when you click away"

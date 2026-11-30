@@ -131,9 +131,13 @@ export const setFilesBangless = (on: boolean) =>
 export const setFilesFallback = (on: boolean) =>
   inTauri ? invoke<void>("set_files_fallback", { on }) : mock.setFilesFallback(on);
 
-/** Whether a `!c` or `!s` answer stays open on a click away (ADR-0042). */
+/** Whether a `!c` answer stays open on a click away (ADR-0042). */
 export const setPinAnswers = (on: boolean) =>
   inTauri ? invoke<void>("set_pin_answers", { on }) : mock.setPinAnswers(on);
+
+/** Whether a `!s` answer stays open on a click away (ADR-0042, amended). */
+export const setPinSearch = (on: boolean) =>
+  inTauri ? invoke<void>("set_pin_search", { on }) : mock.setPinSearch(on);
 
 /** Replace the indexed roots and exclusions, then rebuild in the background. */
 export const setFilesRoots = (roots: string[], excludes: string[]) =>

@@ -225,7 +225,7 @@ export function SearchView({
       <div className="flex items-center gap-3 border-t border-seam px-4 py-2.5">
         <span className="text-[12px] text-fg/50">
           {/* ADR-0042: a pinned answer outlives a click away, so it says so. */}
-          {preferences().pinAnswers ? "Stays open when you click away · Esc to go back" : "Esc to go back"}
+          {preferences().pinSearch ? "Stays open when you click away · Esc to go back" : "Esc to go back"}
         </span>
         {busy && (
           <button

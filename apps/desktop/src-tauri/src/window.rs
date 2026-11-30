@@ -273,24 +273,45 @@ pub fn current_view() -> Option<View> {
     SHAPE.lock().unwrap_or_else(|e| e.into_inner()).view
 }
 
-/// `prefs::PIN_ANSWERS`, cached: read on every focus loss, never from SQLite.
+/// `prefs::PIN_ANSWERS` and `prefs::PIN_SEARCH`, cached: read on every focus
+/// loss, never from SQLite. Defaults match the prefs: `!c` on, `!s` off.
 static PIN_ANSWERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static PIN_SEARCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn set_pin_answers(on: bool) {
     PIN_ANSWERS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Does the open View outlive a click away? Only an answer, only when pinned:
-/// the list, clipboard history and Focus still close (ADR-0042).
-fn answer_is_pinned(pin: bool, view: Option<View>) -> bool {
-    pin && matches!(view, Some(View::Ask) | Some(View::Web))
+pub fn set_pin_search(on: bool) {
+    PIN_SEARCH.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Both pin switches, read together for one decision.
+#[derive(Debug, Clone, Copy)]
+struct Pins {
+    /// `!c`, the Ask View.
+    ask: bool,
+    /// `!s`, the Web View.
+    search: bool,
+}
+
+/// Does the open View outlive a click away? Only an answer, only when its own
+/// switch is on: the list, clipboard history and Focus still close (ADR-0042).
+fn answer_is_pinned(pins: Pins, view: Option<View>) -> bool {
+    match view {
+        Some(View::Ask) => pins.ask,
+        Some(View::Web) => pins.search,
+        _ => false,
+    }
 }
 
 fn pinned_now() -> bool {
-    answer_is_pinned(
-        PIN_ANSWERS.load(std::sync::atomic::Ordering::Relaxed),
-        current_view(),
-    )
+    use std::sync::atomic::Ordering::Relaxed;
+    let pins = Pins {
+        ask: PIN_ANSWERS.load(Relaxed),
+        search: PIN_SEARCH.load(Relaxed),
+    };
+    answer_is_pinned(pins, current_view())
 }
 
 /// Forget the last query's shape, on hide.
@@ -328,6 +349,10 @@ pub fn cache_layout_prefs(prefs: &crate::prefs::Prefs) {
     use std::sync::atomic::Ordering::Relaxed;
     PIN_ANSWERS.store(
         crate::prefs::flag(prefs, crate::prefs::PIN_ANSWERS, true),
+        Relaxed,
+    );
+    PIN_SEARCH.store(
+        crate::prefs::flag(prefs, crate::prefs::PIN_SEARCH, false),
         Relaxed,
     );
     UI_SCALE.store(
@@ -759,12 +784,37 @@ mod tests {
     /// ADR-0042: only an answer survives a click away, and only when pinned.
     #[test]
     fn v0_11_2_only_a_pinned_answer_survives_focus_loss() {
-        assert!(answer_is_pinned(true, Some(View::Ask)));
-        assert!(answer_is_pinned(true, Some(View::Web)));
-        assert!(!answer_is_pinned(false, Some(View::Ask)));
+        let both = Pins {
+            ask: true,
+            search: true,
+        };
+        assert!(answer_is_pinned(both, Some(View::Ask)));
+        assert!(answer_is_pinned(both, Some(View::Web)));
+        let neither = Pins {
+            ask: false,
+            search: false,
+        };
+        assert!(!answer_is_pinned(neither, Some(View::Ask)));
         for view in [None, Some(View::ClipboardHistory), Some(View::Focus)] {
-            assert!(!answer_is_pinned(true, view), "{view:?}");
+            assert!(!answer_is_pinned(both, view), "{view:?}");
         }
+    }
+
+    /// `!c` and `!s` pin separately: neither switch reaches the other's View.
+    #[test]
+    fn v0_11_2_ask_and_search_pin_separately() {
+        let ask_only = Pins {
+            ask: true,
+            search: false,
+        };
+        assert!(answer_is_pinned(ask_only, Some(View::Ask)));
+        assert!(!answer_is_pinned(ask_only, Some(View::Web)));
+        let search_only = Pins {
+            ask: false,
+            search: true,
+        };
+        assert!(!answer_is_pinned(search_only, Some(View::Ask)));
+        assert!(answer_is_pinned(search_only, Some(View::Web)));
     }
 
     /// The hotkey brings a pinned answer back instead of closing it; every

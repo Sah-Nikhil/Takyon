@@ -7,6 +7,9 @@ status: accepted
 A `!c` or `!s` answer no longer disappears when focus leaves the Palette. The
 plain launcher list still does. The behaviour is a setting, on by default.
 
+**Amended:** `!s` now has its own switch, off by default; `!c` keeps the
+original one, on by default. See [Amendment](#amendment-s-pins-separately).
+
 ## The problem
 
 Since v0.1 the Palette hides on any `Focused(false)`. That is right for a
@@ -54,3 +57,25 @@ elsewhere, and a follow-up resumes the same session.
   or the Palette is dismissed, which before this would have stopped it.
 - Nothing changes for a Bangless query, so the launcher's own feel and its
   latency budgets are untouched.
+
+## Amendment: `!s` pins separately
+
+`palette.pinAnswers` covered both answers. In use the two differ: a `!c` answer
+is a conversation you work beside and come back to, while a `!s` answer is
+usually read once and left, like the list. Pinning it by default left a search
+on screen after the reader had moved on.
+
+**Two switches.** `palette.pinAnswers` now covers `!c` only, still default on,
+and keeps its key so a choice already stored carries over unchanged.
+`palette.pinSearch` is new and covers `!s`, default off. Settings → Agents holds
+the first, Settings → Web Search the second. `window::answer_is_pinned` reads
+the switch belonging to the open View; both are cached in atomics as before.
+
+**The footer follows its own switch.** A `!s` answer says "Stays open when you
+click away" only when `palette.pinSearch` is on.
+
+**Escape from `body`.** A `!s` answer has no input, so after the window is
+refocused (the hotkey's Refocus, or a click on plain text) keyboard focus sits
+on `body`, outside React's root, and the View's own Escape handler never ran.
+The Palette's document-level handler now sends an unhandled Escape on any open
+View back one step to the root, the same place the View's own handler goes.
