@@ -357,13 +357,35 @@ CREATE TABLE clips (
   source_exe TEXT,            -- plaintext, and a known metadata leak (ADR-0008)
   len        INTEGER NOT NULL,
   nonce      BLOB    NOT NULL,
-  ciphertext BLOB    NOT NULL
+  ciphertext BLOB    NOT NULL,
+  blob       TEXT,            -- v0.14: image clips' full PNG, sealed, by file name
+  width      INTEGER,
+  height     INTEGER,
+  digest     BLOB,            -- keyed HMAC-SHA256 of kind + content (ADR-0008)
+  seq        INTEGER          -- order within a second; NULL on pre-seq rows (sort as id)
 );
+CREATE TABLE clip_meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+-- 'seq': last value handed out, never below MAX(clips.id)
+-- built by ClipStore::recover, off the startup path:
+CREATE INDEX clips_digest ON clips (digest);
+CREATE INDEX clips_blob   ON clips (blob);
 ```
 
 **Clipboard encryption** (ADR-0006, ADR-0008): AES-256-GCM per row with a
 per-row nonce. The 32-byte key lives in `creds\clip.key.dpapi`, wrapped with
 Windows DPAPI and bound to the user account. Field-level, not SQLCipher.
+
+**One row per distinct clip.** A copy whose `digest` already exists anywhere in
+history moves that row to the top instead of inserting a second row. The row
+gets a new `created_at` and the next `seq`, and keeps its `id` and `source_exe`.
+History sorts by `created_at DESC, COALESCE(seq, id) DESC`: timestamps are whole
+seconds, so `seq` breaks ties. `seq` comes from the `clip_meta` counter rather
+than `MAX(seq)`, so an insert never scans the table and upgrading rewrites no
+row. Paste-back is re-captured by the watcher like any copy and goes through
+the same path. The lookup and the insert share one lock, and a match is used
+only if it still decrypts to its digest. Rows written before the column existed
+are digested by `ClipStore::recover` on a background thread at startup, which
+then merges duplicates down to one readable copy (rules in ADR-0008).
 
 **`settings` and `blocklist` opened at v0.5, not v0.6.** The retention sweep runs
 at startup, before any window exists to push a preference in, so the chosen
