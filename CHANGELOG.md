@@ -16,7 +16,7 @@ change. A `**Still open.**` paragraph after the bullets says what is not done.
 `## Unreleased` collects work not yet released; rename it to the version when
 releasing, since `bun run release` publishes only a `## v{version}` section.
 
-## Unreleased
+## v0.13.1 — No duplicate clips
 
 - **No duplicate clips.** Copying or pasting something already in clipboard history moves it to the top instead of adding it again, for text and images. Duplicates saved by earlier versions are merged on the next start.
 
