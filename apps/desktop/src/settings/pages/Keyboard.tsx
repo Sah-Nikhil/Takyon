@@ -13,13 +13,12 @@
  * each case the control has to settle where the truth is.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { ArrowCounterClockwise } from "@phosphor-icons/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { HotkeyStatus } from "@takyon/shared";
 import * as api from "@/api";
 import { Select } from "@/components/Select";
 import { preferences, setSuperHotkey } from "@/prefs";
-import { Group, IconAction, Row, Switch } from "../controls";
+import { Group, ResetAction, Row, Switch } from "../controls";
 
 /** Matches Rust's `hotkey::DEFAULT_ACCELERATOR`; the reset button offers it. */
 const DEFAULT = "Alt+Space";
@@ -71,12 +70,28 @@ export function Keyboard() {
 
   const live = status?.accelerator ?? DEFAULT;
 
+  // A successful reset unmounts the focused reset button; hand focus to the
+  // picker rather than dropping it to the document.
+  const picker = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (live !== DEFAULT || !refocus.current) return;
+    refocus.current = false;
+    picker.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+  }, [live]);
+
   return (
     <Group>
       <Row
         id="hotkey"
         label="Open Takyon with"
         applied={applied}
+        reset={live !== DEFAULT && (
+          <ResetAction label="Reset hotkey to default" onClick={(e) => {
+            refocus.current = e.currentTarget === document.activeElement;
+            void bind(DEFAULT);
+          }} />
+        )}
         error={status?.error ?? null}
         description={
           status && !status.registered
@@ -90,16 +105,15 @@ export function Keyboard() {
           reads as one choice belongs in a list. `Select` is already
           keyboard-complete — arrows, typeahead, Home, End.
         */}
-        <Select
-          label="Open Takyon with"
-          value={live}
-          options={choices.map((c) => ({ value: c, label: c.replace(/\+/g, " + ") }))}
-          onChange={(next) => next && void bind(next)}
-          className="w-48"
-        />
-        <IconAction label="Reset hotkey" onClick={() => void bind(DEFAULT)} disabled={live === DEFAULT}>
-          <ArrowCounterClockwise size={16} weight="duotone" aria-hidden />
-        </IconAction>
+        <div ref={picker}>
+          <Select
+            label="Open Takyon with"
+            value={live}
+            options={choices.map((c) => ({ value: c, label: c.replace(/\+/g, " + ") }))}
+            onChange={(next) => next && void bind(next)}
+            className="w-48"
+          />
+        </div>
       </Row>
 
       <Row
