@@ -381,15 +381,17 @@ try {
         Report "I3" ($meta -eq "image|320|200") "newest row is '$meta'"
     } else { Skip "I3" "needs sqlite3" }
 
-    # I4: the same image twice in a row is one row; after a text copy between,
-    # it is a new one. Two image rows and two blobs in total.
+    # I4: the same image again, even after a text copy between, moves its row
+    # (ADR-0008, amendment v0.13.x). One image row, one blob, original id on top.
+    $imageId = if ($script:sqlite) { Invoke-Db "clips.db" "SELECT MAX(id) FROM clips WHERE kind = 'image';" } else { "" }
     Copy-AndSettle $KEEP
     Copy-ImageAndSettle (New-Shot 0)
     Copy-ImageAndSettle (New-Shot 0)
     if ($script:sqlite) {
         $images = [int](Invoke-Db "clips.db" "SELECT COUNT(*) FROM clips WHERE kind = 'image';")
         $nb = (Get-Blobs).Count
-        Report "I4" ($images -eq 2 -and $nb -eq 2) "repeat collapsed: $images image rows, $nb blobs"
+        $top = Invoke-Db "clips.db" "SELECT id FROM clips ORDER BY created_at DESC, COALESCE(seq, id) DESC, id DESC LIMIT 1;"
+        Report "I4" ($images -eq 1 -and $nb -eq 1 -and $top -eq $imageId) "repeat moved: $images image rows, $nb blobs, top id $top (image $imageId)"
     } else { Skip "I4" "needs sqlite3" }
 
     Write-Output "--- H, D1: the History view draws it; Ctrl+D deletes it"
@@ -462,6 +464,8 @@ try {
     Close-Views
 
     Write-Output "--- R: restart reconciles orphans both ways (verify E2, E3)"
+    # D1 deleted the only other image; R needs two distinct ones, so seed it.
+    Copy-ImageAndSettle (New-Shot 45)
     if ($script:sqlite) {
         $names = @((Invoke-Db "clips.db" "SELECT blob FROM clips WHERE kind = 'image' ORDER BY id;") -split "`n" | Where-Object { $_ })
         if ($names.Count -ge 2) {

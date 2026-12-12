@@ -409,11 +409,16 @@ try {
         $n = Get-RowCount
         Report "S3" ($n -eq $afterFirst) "repeat of the newest clip kept the count at $n"
 
-        # S4: but a repeat of an *older* one is genuinely a new event.
+        # S4: a repeat of an *older* clip moves it too (ADR-0008, v0.13.x
+        # amendment). Was three rows before; paste-back made that duplicates.
+        # Top row's id, not len: GAMMA and DELTA are the same length.
+        $topSql = "SELECT id FROM clips ORDER BY created_at DESC, COALESCE(seq, id) DESC, id DESC LIMIT 1;"
+        $gammaId = Invoke-Db "clips.db" $topSql
         Copy-AndSettle $DELTA
         Copy-AndSettle $GAMMA
         $n = Get-RowCount
-        Report "S4" ($n -eq ($afterFirst + 2)) "A, B, A made $n rows from $afterFirst"
+        $top = Invoke-Db "clips.db" $topSql
+        Report "S4" (($n -eq ($afterFirst + 1)) -and ($top -eq $gammaId)) "A, B, A made $n rows from $afterFirst; top id $top, A's id $gammaId"
 
         # S5: past the cap the copy is skipped, never truncated.
         $before = Get-RowCount

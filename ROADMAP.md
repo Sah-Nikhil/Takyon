@@ -225,7 +225,10 @@ month** — history stays useful, and a password copied once does not sit in the
 for years; either extreme is one setting away. And **a repeat of the newest clip
 moves that row rather than adding one**, because copying the same thing twice is
 routine and two identical rows are never what anyone wanted — but only the *newest*
-collapses, so A, B, A is genuinely three events.
+collapses, so A, B, A is genuinely three events. *(Superseded after v0.13.0: a
+repeat anywhere in history now moves its row, because paste-back re-captures
+what it pastes and the newest-only rule filled history with duplicates. ADR-0008,
+amendment v0.13.x.)*
 
 ---
 
