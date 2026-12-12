@@ -19,6 +19,9 @@ releasing, since `bun run release` publishes only a `## v{version}` section.
 ## v0.13.1 — No duplicate clips
 
 - **No duplicate clips.** Copying or pasting something already in clipboard history moves it to the top instead of adding it again, for text and images. Duplicates saved by earlier versions are merged on the next start.
+- **Themed tooltips.** Icon buttons in Settings show their name in a tooltip that matches your theme, instead of Windows' plain box.
+- **Hotkey reset.** A small reset arrow appears next to "Open Takyon with" only when your hotkey isn't the default.
+- **Keyboard-friendly confirmations.** Settings' confirm dialogs take focus when they open, keep Tab inside, close on Escape and hand focus back to the button that opened them.
 
 ## v0.13.0
 

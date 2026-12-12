@@ -232,6 +232,55 @@ test("shortening retention confirms with the exact number it destroys", async ({
   await expect(page).toHaveScreenshot("settings-retention-confirm.png");
 });
 
+/** The dialog is modal for the keyboard: Cancel first, Tab stays inside, Escape cancels. */
+test("the confirm dialog takes focus, traps Tab and cancels on Escape", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "Clipboard History" }).click();
+  const oneDay = page.getByRole("radio", { name: "1 day" });
+  await oneDay.click();
+
+  const dialog = page.getByRole("alertdialog");
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(cancel).not.toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "1 month" })).toHaveAttribute("aria-checked", "true");
+  await expect(oneDay).toBeFocused();
+});
+
+/** Focus off the buttons (backdrop click, or lost to body) must not unlock the page. */
+test("the confirm dialog stays modal when focus leaves its buttons", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "Clipboard History" }).click();
+  await page.getByRole("radio", { name: "1 day" }).click();
+
+  const dialog = page.getByRole("alertdialog");
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const confirm = dialog.getByRole("button", { name: /^(?!Cancel$)/ });
+  await dialog.click({ position: { x: 5, y: 5 } });
+  await expect(dialog).toHaveCount(1);
+  await expect(cancel).toBeFocused();
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Shift+Tab");
+  await expect(confirm).toBeFocused();
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "1 month" })).toHaveAttribute("aria-checked", "true");
+});
+
 test("cancelling the retention dialog changes nothing", async ({ page }) => {
   await page.goto("/?window=settings");
   await page.getByRole("button", { name: "Clipboard History" }).click();
@@ -330,6 +379,82 @@ test("the hotkey is rebound from pinned choices", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Applied");
 
   await expect(page).toHaveScreenshot("settings-keyboard.png");
+});
+
+/**
+ * Reset sits beside the label only off the default, T3 Code's pattern, with a themed tip.
+ * The mock refuses Alt+Space, so the reset asks for it and settles on the refusal.
+ */
+test("the hotkey reset appears off the default and asks for it back", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "Keyboard" }).click();
+  const reset = page.getByRole("button", { name: "Reset hotkey" });
+  await expect(reset).toHaveCount(0);
+
+  const select = page.getByRole("combobox", { name: "Open Takyon with" });
+  await select.click();
+  await page.getByRole("option", { name: "Ctrl + Space", exact: true }).click();
+  await expect(reset).toBeVisible();
+  // Applied lives on a real 1,400 ms timer; let it go so the shot is stable.
+  await expect(page.getByText("Applied")).toBeHidden();
+
+  await reset.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Reset to default");
+  await expect(page).toHaveScreenshot("settings-keyboard-reset-tip.png");
+
+  await reset.click();
+  await expect(page.getByRole("alert")).toContainText("already holding it");
+  await expect(select).toContainText("Ctrl + Space");
+  await expect(reset).toBeVisible();
+});
+
+/** A successful reset removes the focused button; focus lands on the picker. */
+test("a reset from the keyboard hands focus to the hotkey picker", async ({ page }) => {
+  await page.goto("/?window=settings&altspace=free");
+  await page.getByRole("button", { name: "Keyboard" }).click();
+  const select = page.getByRole("combobox", { name: "Open Takyon with" });
+  await select.click();
+  await page.getByRole("option", { name: "Ctrl + Space", exact: true }).click();
+
+  const reset = page.getByRole("button", { name: "Reset hotkey to default" });
+  await reset.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(select).toContainText("Alt + Space");
+  await expect(reset).toHaveCount(0);
+  await expect(select).toBeFocused();
+});
+
+/** Focus and hover open the tip independently; Escape dismisses it. */
+test("a focused button's tip survives the pointer leaving and Escape dismisses it", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "About" }).click();
+  const button = page.getByRole("button", { name: "Check for updates" });
+  const tip = page.getByRole("tooltip");
+
+  await button.focus();
+  await expect(tip).toBeVisible();
+  await button.hover();
+  await page.mouse.move(5, 300);
+  await page.waitForTimeout(300);
+  await expect(tip).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+/** Icon buttons sit at the card's right edge; their tip is clamped inside the window. */
+test("an icon button's tip stays inside the window", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "About" }).click();
+  await page.getByRole("button", { name: "Check for updates" }).hover();
+
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toHaveText("Check for updates");
+  const box = await tip.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
 });
 
 /**

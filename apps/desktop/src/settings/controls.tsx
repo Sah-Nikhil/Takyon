@@ -9,12 +9,103 @@
  * `Applied` is a confirmation, not a promise: it appears after the write lands.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { ArrowUUpLeft } from "@phosphor-icons/react";
+import { TITLEBAR_HEIGHT } from "./TitleBar";
+
+/** Hover delay before a tip shows; focus shows it at once. */
+const TIP_DELAY_MS = 400;
+/** Hover grace before a tip hides, so the pointer can cross the gap into it. */
+const TIP_GRACE_MS = 120;
+/** Tip's gap from its trigger, and its minimum gap from the window edge. */
+const TIP_GAP = 6;
+const TIP_EDGE = 8;
 
 /**
- * Compact action with an accessible name and native tooltip.
- * Outlined rounded square, Agents' reorder arrows' style, so Settings has one icon button.
+ * Tooltip pill above its trigger, T3 Code's shape. Replaces native `title`, which
+ * WebView2 draws as an unthemed Windows box. Portalled: Group cards clip overflow.
+ * Hover and focus open it independently; Escape, a click, Enter or a scroll
+ * dismiss it until the next entry. `z-40`: dialogs and Select popups sit above.
  */
+function Tip({ text, children }: { text: string; children: ReactNode }) {
+  const wrap = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const open = (hovered || focused) && !dismissed;
+
+  const hoverIn = () => {
+    window.clearTimeout(timer.current);
+    if (hovered) return; // Back from the tip inside the grace window.
+    timer.current = window.setTimeout(() => {
+      setDismissed(false);
+      setHovered(true);
+    }, TIP_DELAY_MS);
+  };
+  const hoverOut = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setHovered(false), TIP_GRACE_MS);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // Escape works wherever focus is; a scroll or resize would strand a fixed tip.
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = () => setDismissed(true);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [open]);
+
+  // Measured once rendered: clamped inside the window, flipped below rather than over the title bar.
+  useLayoutEffect(() => {
+    const anchor = wrap.current?.getBoundingClientRect();
+    const el = tip.current;
+    if (!open || !anchor || !el) return setPos(null);
+    const { width: w, height: h } = el.getBoundingClientRect();
+    const left = Math.min(Math.max(anchor.left + anchor.width / 2 - w / 2, TIP_EDGE), window.innerWidth - w - TIP_EDGE);
+    const above = anchor.top - h - TIP_GAP;
+    const top = above < TITLEBAR_HEIGHT + TIP_EDGE ? anchor.bottom + TIP_GAP : above;
+    setPos({ left, top });
+  }, [open, text]);
+
+  return (
+    <span ref={wrap} className="inline-flex" onPointerEnter={hoverIn} onPointerLeave={hoverOut}
+      onFocus={() => { setDismissed(false); setFocused(true); }} onBlur={() => setFocused(false)}
+      onPointerDown={() => setDismissed(true)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setDismissed(true)}>
+      {children}
+      {open && createPortal(
+        <span ref={tip} role="tooltip" style={pos ?? { left: 0, top: 0, visibility: "hidden" }}
+          onPointerEnter={() => window.clearTimeout(timer.current)} onPointerLeave={hoverOut}
+          className="fixed z-40 whitespace-nowrap rounded-md border border-hairline bg-card px-2 py-1 text-[12px] text-fg shadow-panel">
+          {text}
+        </span>,
+        document.body,
+      )}
+    </span>
+  );
+}
+
+/** Compact action: outlined rounded square, Agents' reorder arrows' style. */
 export function IconAction({ label, onClick, disabled, children }: {
   label: string;
   onClick: () => void;
@@ -22,10 +113,31 @@ export function IconAction({ label, onClick, disabled, children }: {
   children: ReactNode;
 }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-edge text-fg/80 transition-colors hover:bg-row-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:border-seam disabled:text-fg/20 disabled:hover:bg-transparent">
-      {children}
-    </button>
+    <Tip text={label}>
+      <button type="button" aria-label={label} onClick={onClick} disabled={disabled}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-edge text-fg/80 transition-colors hover:bg-row-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:border-seam disabled:text-fg/20 disabled:hover:bg-transparent">
+        {children}
+      </button>
+    </Tip>
+  );
+}
+
+/**
+ * Per-setting reset beside the label, T3 Code's pattern: borderless, muted, small.
+ * Callers render it only while the value differs from the default.
+ */
+export function ResetAction({ label, onClick }: {
+  /** Full name, default included ("Reset hotkey to default"): the tip is not announced. */
+  label: string;
+  onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <Tip text="Reset to default">
+      <button type="button" aria-label={label} onClick={onClick}
+        className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-fg/56 transition-colors hover:bg-row-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+        <ArrowUUpLeft size={12} weight="duotone" aria-hidden />
+      </button>
+    </Tip>
   );
 }
 
@@ -68,6 +180,7 @@ export function Row({
   description,
   error,
   applied,
+  reset,
   children,
 }: {
   id: string;
@@ -75,6 +188,8 @@ export function Row({
   description?: ReactNode;
   error?: string | null;
   applied?: boolean;
+  /** A `ResetAction`, shown beside the label. */
+  reset?: ReactNode;
   children: ReactNode;
 }) {
   // Wrapping, not a breakpoint. The widest control — six hotkey chips — is wider
@@ -88,6 +203,7 @@ export function Row({
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex items-center gap-2">
           <span className="text-[14px] text-fg">{label}</span>
+          {reset}
           {applied && (
             <span className="text-[11px] text-accent" role="status">
               Applied
@@ -262,10 +378,50 @@ export function Confirm({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const cancelNow = useRef(onCancel);
+  useEffect(() => {
+    cancelNow.current = onCancel;
+  });
+  // Modal for the keyboard too: Cancel takes focus (safe default before a
+  // delete), Tab cycles the two buttons, focus returns to the trigger after.
+  // Document capture, not onKeyDown: focus can still leave the buttons.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    cancel.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelNow.current();
+      } else if (e.key === "Tab") {
+        const [first, last] = [cancel.current, confirm.current];
+        const at = document.activeElement;
+        const inside = at === first || at === last;
+        if (!inside || at === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first)?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+  // Backdrop/card click would drop focus to <body>; keep it on a button.
+  const keepFocus = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!(e.target as HTMLElement).closest("button")) e.preventDefault();
+  };
+  const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
   return (
     <div
       role="alertdialog"
+      aria-modal="true"
       aria-label={title}
+      onMouseDown={keepFocus}
       className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-6"
     >
       <div className="w-full max-w-md rounded-card border border-hairline bg-card p-5">
@@ -273,16 +429,18 @@ export function Confirm({
         <p className="mt-2 text-[13px] leading-snug text-fg/72">{consequence}</p>
         <div className="mt-5 flex justify-end gap-2">
           <button
+            ref={cancel}
             type="button"
             onClick={onCancel}
-            className="rounded-control px-3 py-1.5 text-[13px] text-fg/72 transition-colors hover:bg-row-hover hover:text-fg"
+            className={`rounded-control px-3 py-1.5 text-[13px] text-fg/72 transition-colors hover:bg-row-hover hover:text-fg ${ring}`}
           >
             Cancel
           </button>
           <button
+            ref={confirm}
             type="button"
             onClick={onConfirm}
-            className="rounded-control bg-warning/90 px-3 py-1.5 text-[13px] font-medium text-plate transition-colors hover:bg-warning"
+            className={`rounded-control bg-warning/90 px-3 py-1.5 text-[13px] font-medium text-plate transition-colors hover:bg-warning ${ring}`}
           >
             {confirmLabel}
           </button>

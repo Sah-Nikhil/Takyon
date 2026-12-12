@@ -649,6 +649,11 @@ const hotkeyRegistered =
 /** What the browser build reports as bound. Moved by `setHotkey`. */
 let liveHotkey = "Alt+Space";
 
+/** `?altspace=free` lets Alt+Space bind, so a successful reset can be driven. */
+const altSpaceFree =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("altspace") === "free";
+
 /** Whether the browser build's title bar shows the restore glyph. */
 let maximized = false;
 
@@ -1714,7 +1719,7 @@ export const mock = {
   setHotkey: async (accelerator: string): Promise<HotkeyStatus> => {
     // One chord stands in for "already held by something else", so the refusal
     // path has a way to be exercised without a second application.
-    if (accelerator === "Alt+Space") {
+    if (accelerator === "Alt+Space" && !altSpaceFree) {
       return {
         accelerator: liveHotkey,
         registered: true,
