@@ -396,12 +396,14 @@ const CLIPBOARD_RETRY: std::time::Duration = std::time::Duration::from_millis(10
 /// Failing without retrying presents as "copy silently did nothing", which is
 /// indistinguishable from a broken action.
 #[cfg(windows)]
-unsafe fn open_clipboard_retrying() -> Result<(), String> {
+unsafe fn open_clipboard_retrying(
+    owner: Option<windows::Win32::Foundation::HWND>,
+) -> Result<(), String> {
     use windows::Win32::System::DataExchange::OpenClipboard;
 
     let mut last = String::new();
     for attempt in 0..CLIPBOARD_TRIES {
-        match OpenClipboard(None) {
+        match OpenClipboard(owner) {
             Ok(()) => return Ok(()),
             Err(e) => last = e.to_string(),
         }
@@ -418,8 +420,8 @@ unsafe fn open_clipboard_retrying() -> Result<(), String> {
 /// would mean a plugin, a capability entry and a second route from the webview to
 /// the OS. Reached through [`crate::clips::os::ClipboardStore`], never directly.
 #[cfg(windows)]
-pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
-    use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+pub fn copy_to_clipboard(text: &str, owner: Option<isize>) -> Result<(), String> {
+    use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND};
     use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, SetClipboardData};
     use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
     use windows::Win32::System::Ole::CF_UNICODETEXT;
@@ -433,7 +435,7 @@ pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
     let _clipboard = crate::clips::os::lock();
 
     unsafe {
-        open_clipboard_retrying()?;
+        open_clipboard_retrying(owner.map(|h| HWND(h as *mut _)))?;
 
         // Every early return from here has to close the clipboard. Leaving it open
         // locks it for every other process on the desktop, which presents as
@@ -477,7 +479,7 @@ pub fn copy_image_to_clipboard(dib: &[u8], png: &[u8]) -> Result<(), String> {
     let _clipboard = crate::clips::os::lock();
 
     unsafe {
-        open_clipboard_retrying()?;
+        open_clipboard_retrying(None)?;
         let result = (|| -> Result<(), String> {
             EmptyClipboard().map_err(|e| format!("could not clear the clipboard: {e}"))?;
             set_clipboard_bytes(CF_DIB.0 as u32, dib)?;
