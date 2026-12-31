@@ -29,6 +29,7 @@ pub mod identity;
 pub mod index;
 pub mod launch;
 pub mod notices;
+pub mod picker;
 pub mod prefs;
 pub mod query;
 pub mod rank;
