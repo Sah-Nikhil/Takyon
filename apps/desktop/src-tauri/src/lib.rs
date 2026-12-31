@@ -13,6 +13,7 @@
 pub mod actions;
 pub mod agents;
 pub mod aliases;
+pub mod awake;
 pub mod bang;
 pub mod bench;
 pub mod clips;
