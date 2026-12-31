@@ -304,7 +304,7 @@ mod tests {
     /// The rounding claim in the module doc: the copied text is this pixel.
     #[test]
     fn v0_19_the_copied_text_reads_back_to_the_same_pixel() {
-        reads_back(5);
+        reads_back(11);
     }
 
     /// All 16.7 million. Minutes in a debug build, so by hand.

@@ -14,7 +14,12 @@ use std::time::Duration;
 ///
 /// Miss it and contribute nothing for that keystroke — no partial results, no
 /// late insertion. Makes v0.3's Stability rule fall out of the pipeline.
+#[cfg(not(test))]
 pub const SOURCE_BUDGET: Duration = Duration::from_millis(20);
+/// Unit tests ask what ranks, not how fast. At 20 ms a loaded CI runner drops
+/// the Source and the list is empty; `bun run bench` measures the real one.
+#[cfg(test)]
+pub const SOURCE_BUDGET: Duration = Duration::from_secs(30);
 
 /// How many Entries the Palette is ever sent (§3).
 pub const MAX_ENTRIES: usize = 12;
