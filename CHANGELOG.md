@@ -19,6 +19,7 @@ releasing, since `bun run release` publishes only a `## v{version}` section.
 ## Unreleased
 
 - **Keep Awake.** Type `awake` to stop this PC sleeping until you turn it off, for a length like `2h`, or until a time like `4:30pm`. It can keep the screen on too, and the tray shows when it ends.
+- **Color picker.** Press Win+Shift+C or type "Pick Color" to freeze the screen, magnify the pixels under your cursor and copy one with a click. Choose hex, RGB, HSL or OKLCH, and the shortcut, in Settings › Keyboard.
 
 ## v0.13.1 — No duplicate clips
 

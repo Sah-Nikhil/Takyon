@@ -254,3 +254,16 @@ Holding off this PC's idle sleep, and optionally its screen's, until turned off 
 until a set time. Independent of any Focus session, never stored, and off when
 Takyon quits.
 _Avoid_: caffeine, awake mode, stay-awake session, power mode
+
+### Color picker
+
+**Color picker**:
+The tool that freezes the screen and copies the color of one pixel. Opened by its
+own shortcut or the **Pick Color** Command. Keeps no history: Clipboard History is
+the history.
+_Avoid_: eyedropper, color tool, sampler
+
+**Loupe**:
+The magnified square beside the cursor while the Color picker is open. Its marked
+centre cell is the pixel a click copies.
+_Avoid_: magnifier, zoom window, preview

@@ -607,6 +607,14 @@ cannot end it nor the reverse. Rules sit behind `awake::session::Os`. The tray
 tooltip is composed from parts (`tray::Parts`), so Focus, Awake and the
 application walk never overwrite each other.
 
+**Color picker (v0.19, ADR-0043).** One short-lived `color-picker` thread per
+pick, Per-Monitor-V2 aware, owning two native windows that are not Tauri's: the
+overlay, which covers the virtual screen with a frozen picture of it, and the
+note, which confirms the copy without activating. Nothing exists between picks.
+The Palette is excluded from capture while it hides for the Pick Color Command.
+The picker's shortcut goes through the same plugin as the Palette's, after it and
+off the main thread, and a refusal is reported only in Settings.
+
 ---
 
 ## 8. The IPC contract
@@ -763,6 +771,13 @@ Focus category against the apps Source for its Settings page.
 `AwakeView`. `awake_start` takes the typed text and Rust reads it again, so a
 clock time means that time however long the view was open. Errors cross as the
 sentence to show.
+
+**Color picker (v0.19)** adds `picker_settings`, `set_picker_hotkey(choice)` and
+`set_picker_format(value)` (`picker/ipc.rs`). The first two answer
+`PickerSettings`; as with `set_hotkey`, the response says what is bound rather
+than what was asked for, and `error` is absent when nothing was refused.
+Activating `command:pick-color` hides the Palette from Rust, so the frontend
+opens no View for it.
 
 **Third-party licences (About)** add one read-only command:
 

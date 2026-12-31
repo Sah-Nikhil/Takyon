@@ -856,18 +856,20 @@ still opens whatever is called that, and the first-Entry budget holds.
 
 ---
 
-## v0.19 — Keep Awake
+## v0.19 — Keep Awake and the color picker
 
-**Goal:** Keep this PC awake from the launcher that is already running. Plan: [`docs/plans/v0.19-awake.md`](./docs/plans/v0.19-awake.md). Built and driven live on 2026-12-31; what was not driven is [`docs/tbd/v0.19.md`](./docs/tbd/v0.19.md).
+**Goal:** Two things PowerToys does, inside the launcher that is already running. Plans: [`docs/plans/v0.19-awake.md`](./docs/plans/v0.19-awake.md), [`docs/plans/v0.19-color-picker.md`](./docs/plans/v0.19-color-picker.md); the picker's decisions are [ADR-0043](./docs/adr/0043-the-color-picker-reads-a-frozen-screen.md). Built and driven live on 2026-12-31; what was not driven is [`docs/tbd/v0.19.md`](./docs/tbd/v0.19.md).
 
 - [x] `Keep Awake` Command and view: until turned off, for a length, until a time
 - [x] Keep the screen on too, remembered; a tray line and a Turn off item
 - [x] Independent of Focus, tested on real Windows
+- [x] `Pick Color` Command, and a `Win+Shift+C` shortcut that fails quietly when taken
+- [x] Frozen-screen loupe with click, Enter, arrows, wheel and Esc; Hex, RGB, HSL and OKLCH
 - [x] Budgets measured beside v0.13.1 on the same machine: no regression
-- [ ] The steps left in [`docs/verify/v0.19-awake.md`](./docs/verify/v0.19-awake.md)
+- [ ] The steps left in [`docs/verify/v0.19-awake.md`](./docs/verify/v0.19-awake.md) and [`docs/verify/v0.19-color-picker.md`](./docs/verify/v0.19-color-picker.md)
 - [ ] macOS
 
-**Exit criteria:** A PC set to sleep after 1 minute stays up for the time asked, then sleeps.
+**Exit criteria:** A PC set to sleep after 1 minute stays up for the time asked, then sleeps. The copied value matches the pixel on every monitor and scale, and no click reaches the app underneath.
 
 ---
 
