@@ -82,6 +82,23 @@ export interface HotkeyStatus {
   error?: string;
 }
 
+/** What a picked color is copied as. `picker::color::Format`. */
+export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch";
+
+/** `picker::ipc::PickerSettings`: the color picker's shortcut and format. */
+export interface PickerSettings {
+  /** False where there is no picker (macOS): the rows are not drawn. */
+  supported: boolean;
+  /** One of `hotkeys`, or `"off"`. */
+  hotkey: string;
+  hotkeys: string[];
+  /** False with no `error` means off, or not asked for yet. */
+  registered: boolean;
+  /** Why the shortcut was refused. Shown inline, never in a dialog. */
+  error?: string;
+  format: ColorFormat;
+}
+
 /**
  * What the file index can currently promise (§5 task 7).
  *

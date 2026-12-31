@@ -183,6 +183,10 @@ fn activate(
     if query::hides_palette(&action_id) {
         window::hide(&app, "activation");
     }
+    // The picker hides the Palette itself: it has to be out of the capture.
+    if picker::claims(&entry_id, &action_id) {
+        picker::start(&app, picker::Origin::Command);
+    }
 
     let pipeline = pipeline.inner().clone();
     let id = EntryId(entry_id);
@@ -843,7 +847,10 @@ pub fn run() {
             update::update_notice_dismiss,
             update::update_auto_check,
             update::set_update_auto_check,
-            notices::third_party_licences
+            notices::third_party_licences,
+            picker::ipc::picker_settings,
+            picker::ipc::set_picker_format,
+            picker::ipc::set_picker_hotkey
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -1031,6 +1038,11 @@ pub fn run() {
             if !app.state::<HotkeyState>().get().registered {
                 bench.hotkey_unavailable();
             }
+
+            // After the hotkey that opens the Palette and off this thread: this
+            // one is optional, and often already taken.
+            app.manage(picker::hotkey::State::new(&prefs));
+            picker::hotkey::start(&handle);
 
             // Built either way, then hidden if that is the stored choice: a tray
             // icon that is never created cannot be brought back by a setting.

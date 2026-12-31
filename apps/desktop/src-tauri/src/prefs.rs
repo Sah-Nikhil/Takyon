@@ -207,6 +207,12 @@ pub const AWAKE_SCREEN: &str = "awake.screen";
 /// because the hook has to be re-armed at every start.
 pub const SUPER_HOTKEY: &str = "hotkey.super";
 
+/// The color picker's shortcut: one of `picker::hotkey::CHOICES`, or `"off"`.
+pub const PICKER_HOTKEY: &str = "picker.hotkey";
+
+/// What a picked colour is copied as. `picker::color::Format` spells the values.
+pub const PICKER_FORMAT: &str = "picker.format";
+
 /// Interface size: `"small"`, `"default"` or `"large"`.
 ///
 /// Applied as a root `zoom` in CSS, so every fixed pixel scales together — and

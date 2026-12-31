@@ -52,6 +52,9 @@ const FOCUS_COMMANDS: Record<string, FocusIntent> = {
   "command:focus-pause": "pause",
   "command:focus-resume": "resume",
 };
+
+/** Leaves the Palette for the screen; Rust hides it and takes over (v0.19). */
+const PICK_COLOR = "command:pick-color";
 import { Footer } from "./Footer";
 import { EntryRow } from "./EntryRow";
 import { groupEntries } from "./groups";
@@ -473,6 +476,7 @@ export function Palette() {
       // reaches the shell and the window stays up.
       if (actionId === "open_command") {
         void api.activate(entryId, actionId);
+        if (entryId === PICK_COLOR) return;
         const focus = FOCUS_COMMANDS[entryId];
         if (focus) {
           setFocusIntent(focus);

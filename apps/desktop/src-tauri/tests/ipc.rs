@@ -221,6 +221,53 @@ fn v0_6_migration_seeds_an_empty_install_then_never_speaks_again() {
     );
 }
 
+/// `interface PickerSettings` in `packages/shared/src/ipc.ts`.
+const PICKER_REQUIRED: [&str; 5] = ["supported", "hotkey", "hotkeys", "registered", "format"];
+
+/// The real picker commands, less the one that needs the global-shortcut plugin.
+#[test]
+fn v0_19_the_picker_settings_match_ipc_ts_and_a_format_sticks() {
+    let app = mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            takyon_lib::picker::ipc::picker_settings,
+            takyon_lib::picker::ipc::set_picker_format
+        ])
+        .build(mock_context(noop_assets()))
+        .expect("mock app");
+    let prefs = Arc::new(Prefs::open(None).expect("in-memory settings.db"));
+    app.manage(takyon_lib::picker::hotkey::State::new(&prefs));
+    app.manage(prefs);
+    let webview = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+        .build()
+        .expect("mock window");
+
+    let read = || call(&webview, "picker_settings", serde_json::json!({}));
+    let first = read();
+    let object = first.as_object().expect("PickerSettings is an object");
+    let mut keys: Vec<_> = object.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    let mut expected = PICKER_REQUIRED;
+    expected.sort_unstable();
+    // `error?: string`: absent, not null, while nothing has been refused.
+    assert_eq!(keys, expected, "PickerSettings drifted from ipc.ts");
+    assert_eq!(first["hotkey"].as_str(), Some("Win+Shift+C"));
+    assert_eq!(first["format"].as_str(), Some("hex"));
+    assert!(first["hotkeys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(Value::is_string));
+
+    for format in ["rgb", "hsl", "oklch", "hex"] {
+        call(
+            &webview,
+            "set_picker_format",
+            serde_json::json!({ "value": format }),
+        );
+        assert_eq!(read()["format"].as_str(), Some(format));
+    }
+}
+
 /// `interface FileIndexReport` in `packages/shared/src/ipc.ts`.
 const FILE_INDEX_REQUIRED: [&str; 3] = ["state", "entries", "generation"];
 /// `pct?: number` — present only while building, absent otherwise.

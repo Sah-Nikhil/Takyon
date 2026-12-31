@@ -52,6 +52,8 @@ import type {
   UpdateNotice,
   UpdateProgress,
   ThirdPartyLicences,
+  ColorFormat,
+  PickerSettings,
 } from "@takyon/shared";
 import { AWAKE_COMMAND_FIXTURE, awakeCommands, awakeMock } from "./awake/mock";
 
@@ -491,6 +493,36 @@ function focusCommands(q: string): Entry[] {
   if (!/focus/i.test(q)) return [];
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   return FOCUS_COMMAND_FIXTURES.filter((e) => words.every((w) => e.title.toLowerCase().includes(w)));
+}
+
+/** Pick Color (v0.19), offered only when named, as the Focus commands are. */
+const PICK_FIXTURE: Entry = {
+  id: "command:pick-color",
+  title: "Pick Color",
+  subtitle: "Takyon",
+  kind: "command",
+  score: 695,
+  actions: ["open_command"],
+};
+
+/**
+ * What the picker's Settings report. `?picker=held` is the refused default:
+ * PowerToys Color Picker has the chord.
+ */
+let picker: PickerSettings = {
+  supported: true,
+  hotkey: "Win+Shift+C",
+  hotkeys: ["Win+Shift+C", "Win+Alt+C", "Ctrl+Alt+C", "Ctrl+Alt+Shift+C"],
+  registered: true,
+  format: "hex",
+};
+if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("picker") === "held") {
+  picker = {
+    ...picker,
+    registered: false,
+    error:
+      "Another application is already holding Win+Shift+C. PowerToys Color Picker uses it by default.",
+  };
 }
 
 /**
@@ -1474,6 +1506,7 @@ export const mock = {
             ...[...FIXTURES, COMMAND_FIXTURE].filter((e) => matches(e, q)),
             ...focusCommands(q),
             ...awakeCommands(q),
+            ...(/^(pick|colou?r)/i.test(q.trim()) ? [PICK_FIXTURE] : []),
           ]
         : // Expanded's first view (v0.10). Rust answers the empty line with the
           // top Frecency Entries in that mode only; here the same branch hands
@@ -1493,7 +1526,7 @@ export const mock = {
     const entry = entryId.startsWith("calc:")
       ? { actions: ["copy_answer"] }
       : (CLIP_FIXTURES.find((e) => e.id === entryId) ??
-        [...FIXTURES, COMMAND_FIXTURE, ...FOCUS_COMMAND_FIXTURES, AWAKE_COMMAND_FIXTURE].find((e) => e.id === entryId));
+        [...FIXTURES, COMMAND_FIXTURE, PICK_FIXTURE, ...FOCUS_COMMAND_FIXTURES, AWAKE_COMMAND_FIXTURE].find((e) => e.id === entryId));
     // `flatMap`, not `map().filter(Boolean)`: with `noUncheckedIndexedAccess`
     // the lookup is `Action | undefined` and `filter` does not narrow it.
     // Returning `[]` for an unknown id also mirrors Rust.
@@ -1730,6 +1763,21 @@ export const mock = {
     }
     liveHotkey = accelerator;
     return { accelerator, registered: true };
+  },
+  pickerSettings: async () => ({ ...picker }),
+  // `Win+Alt+C` stands in for a chord something else holds.
+  setPickerHotkey: async (choice: string): Promise<PickerSettings> => {
+    const { error: _, ...rest } = picker;
+    if (choice === "Win+Alt+C") {
+      const kept = picker.registered ? ` Kept ${picker.hotkey}.` : " No shortcut is bound.";
+      picker = { ...rest, error: `Another application is already holding ${choice}.${kept}` };
+    } else {
+      picker = { ...rest, hotkey: choice, registered: choice !== "off" };
+    }
+    return { ...picker };
+  },
+  setPickerFormat: async (value: ColorFormat) => {
+    picker = { ...picker, format: value };
   },
   clipBlocklist: async () => [...blocked],
   setClipBlocked: async (exe: string, block: boolean) => {

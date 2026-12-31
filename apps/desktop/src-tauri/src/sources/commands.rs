@@ -39,6 +39,8 @@ pub enum CommandId {
     FocusResume,
     /// v0.19. Opens the Awake view: the chooser, or what is running.
     KeepAwake,
+    /// v0.19. Leaves the Palette: `picker` owns the screen from there.
+    PickColor,
 }
 
 impl CommandId {
@@ -51,6 +53,7 @@ impl CommandId {
             CommandId::FocusPause => "focus-pause",
             CommandId::FocusResume => "focus-resume",
             CommandId::KeepAwake => "keep-awake",
+            CommandId::PickColor => "pick-color",
         }
     }
 
@@ -67,6 +70,7 @@ impl CommandId {
             "focus-pause" => Some(CommandId::FocusPause),
             "focus-resume" => Some(CommandId::FocusResume),
             "keep-awake" => Some(CommandId::KeepAwake),
+            "pick-color" => Some(CommandId::PickColor),
             _ => None,
         }
     }
@@ -110,6 +114,12 @@ const TABLE: &[(CommandId, &str, &str, &[&str])] = &[
         "Takyon",
         &["caffeine", "sleep", "no sleep", "stay on", "screen on"],
     ),
+    (
+        CommandId::PickColor,
+        "Pick Color",
+        "Takyon",
+        &["colour", "picker", "eyedropper", "hex", "rgb", "pixel"],
+    ),
 ];
 
 /// Built-in commands as a Source.
@@ -127,6 +137,7 @@ impl CommandSource {
     pub fn new() -> Self {
         let commands = TABLE
             .iter()
+            .filter(|(id, ..)| *id != CommandId::PickColor || crate::picker::SUPPORTED)
             .map(|(id, title, subtitle, keywords)| {
                 // The shipped ladder, not a second one. `keywords` lands on
                 // `TIER_KEYWORD`, below any name a user can see — the `disk` /
@@ -255,6 +266,26 @@ mod tests {
         ] {
             assert_eq!(CommandId::from_entry(&id.entry_id()), Some(id));
         }
+    }
+
+    /// The slug is the Frecency key: changing it forgets every pick.
+    #[cfg(windows)]
+    #[test]
+    fn v0_19_pick_color_is_found_by_name_and_by_either_spelling() {
+        for needle in ["pick color", "color", "colour", "eyedropper"] {
+            assert!(
+                hits(needle).iter().any(|e| e.title == "Pick Color"),
+                "{needle}"
+            );
+        }
+        assert_eq!(
+            CommandId::PickColor.entry_id().as_str(),
+            "command:pick-color"
+        );
+        assert_eq!(
+            CommandId::from_entry(&CommandId::PickColor.entry_id()),
+            Some(CommandId::PickColor)
+        );
     }
 
     #[test]
