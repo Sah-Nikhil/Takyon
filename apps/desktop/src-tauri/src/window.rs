@@ -90,6 +90,8 @@ pub enum View {
     Web,
     /// The Focus start form, or the running session's controls (v0.16).
     Focus,
+    /// Keep Awake's chooser, or what is running (v0.19). [`AWAKE_VIEW_HEIGHT`].
+    Awake,
 }
 
 /// How tall a full-window View is, logical pixels.
@@ -98,6 +100,10 @@ pub enum View {
 /// scrolling, so its height is a layout choice rather than a row count. Must
 /// match `VIEW_HEIGHT` in `packages/shared/src/ipc.ts`.
 pub const VIEW_HEIGHT: u32 = 560;
+
+/// The Awake view: five rows and a switch, not a reading surface. Expanded
+/// keeps its own height. Mirrors `AWAKE_VIEW_HEIGHT` in `ipc.ts`.
+pub const AWAKE_VIEW_HEIGHT: u32 = 404;
 
 /// How tall the Expanded Palette is, logical pixels (v0.10).
 ///
@@ -155,8 +161,13 @@ pub fn content_height(shape: Shape) -> u32 {
     // A View owns the whole window, so nothing below applies: no rows, no card,
     // no footer arithmetic. The banner is the one exception, as everywhere else
     // — it sits *below* the content rather than over it, so it always adds.
-    if shape.view.is_some() {
-        return VIEW_HEIGHT + banner(shape);
+    if let Some(view) = shape.view {
+        let height = match view {
+            View::Awake if shape.expanded => EXPANDED_HEIGHT,
+            View::Awake => AWAKE_VIEW_HEIGHT,
+            _ => VIEW_HEIGHT,
+        };
+        return height + banner(shape);
     }
     // The card replaces a row rather than joining it, and the cap applies to what
     // is left: eight rows *plus* a card is taller than the shape TBC-0006 chose.
@@ -795,7 +806,12 @@ mod tests {
             search: false,
         };
         assert!(!answer_is_pinned(neither, Some(View::Ask)));
-        for view in [None, Some(View::ClipboardHistory), Some(View::Focus)] {
+        for view in [
+            None,
+            Some(View::ClipboardHistory),
+            Some(View::Focus),
+            Some(View::Awake),
+        ] {
             assert!(!answer_is_pinned(both, view), "{view:?}");
         }
     }
@@ -1128,6 +1144,15 @@ mod tests {
     /// Surface 520px tall instead of 560 — visible only as a slightly short
     /// conversation, and only for people who use both features.
     #[test]
+    fn v0_19_the_awake_view_is_small_and_leaves_expanded_alone() {
+        let mut shape = expanded_shape(3);
+        shape.view = Some(View::Awake);
+        assert_eq!(content_height(shape), EXPANDED_HEIGHT);
+        shape.expanded = false;
+        assert_eq!(content_height(shape), AWAKE_VIEW_HEIGHT);
+    }
+
+    #[test]
     fn v0_10_a_view_still_wins_over_expanded() {
         let mut shape = expanded_shape(8);
         assert_eq!(content_height(shape), EXPANDED_HEIGHT);
@@ -1165,6 +1190,7 @@ mod tests {
             ("CALC_CARD_HEIGHT", CALC_CARD_HEIGHT),
             ("FOOTER_HEIGHT", FOOTER_HEIGHT),
             ("EXPANDED_HEIGHT", EXPANDED_HEIGHT),
+            ("AWAKE_VIEW_HEIGHT", AWAKE_VIEW_HEIGHT),
         ] {
             assert!(
                 ipc.contains(&format!("{name} = {value}")),

@@ -819,7 +819,8 @@ impl Pipeline {
                 | CommandId::FocusStart
                 | CommandId::FocusComplete
                 | CommandId::FocusPause
-                | CommandId::FocusResume => Ok(()),
+                | CommandId::FocusResume
+                | CommandId::KeepAwake => Ok(()),
             };
         }
         if let Some(row) = clip_id(id) {

@@ -285,6 +285,7 @@ fn set_view(app: tauri::AppHandle, view: Option<String>) {
         Some("ask") => Some(window::View::Ask),
         Some("web") => Some(window::View::Web),
         Some("focus") => Some(window::View::Focus),
+        Some("awake") => Some(window::View::Awake),
         _ => None,
     };
     window::set_view(&app, view);
