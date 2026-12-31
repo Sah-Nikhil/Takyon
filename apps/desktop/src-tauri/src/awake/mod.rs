@@ -7,6 +7,7 @@
 //! Nothing is stored but the screen choice, so quitting is off. Plan and the
 //! limits Windows sets: `docs/plans/v0.19-awake.md`.
 
+pub mod ipc;
 pub mod session;
 #[cfg(windows)]
 pub mod worker;

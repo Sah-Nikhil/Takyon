@@ -59,6 +59,10 @@ pub fn tooltip(indexing: bool) -> String {
     }
 }
 
+/// Kept free after a Focus line for " · Awake until turned off", the longest
+/// thing `awake::tray_line` says.
+const AWAKE_ROOM: usize = 25;
+
 /// A Focus session's tray line: goal, whole minutes left, the last block.
 /// None when no session runs. Windows cuts a tooltip at 127 characters, so
 /// the goal gives way first.
@@ -74,15 +78,33 @@ pub fn focus_status(view: &crate::focus::service::View, block: Option<&str>) -> 
         ),
         (false, None) => format!(" · {} min left", view.remaining_ms.div_ceil(60_000)),
     };
-    let room =
-        127usize.saturating_sub(DISPLAY_NAME.len() + 3 + "Focus: ".len() + tail.chars().count());
-    let goal: String = if view.goal.chars().count() > room {
-        let cut: String = view.goal.chars().take(room.saturating_sub(1)).collect();
-        format!("{cut}…")
-    } else {
-        view.goal.clone()
-    };
+    let taken = DISPLAY_NAME.len() + 3 + "Focus: ".len() + units(&tail) + AWAKE_ROOM;
+    let goal = cut(&view.goal, 127usize.saturating_sub(taken));
     Some(format!("Focus: {goal}{tail}"))
+}
+
+/// UTF-16 units, which is what Windows counts a tooltip in.
+fn units(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// `text` in at most `room` units, ending in `…` when it lost something.
+fn cut(text: &str, room: usize) -> String {
+    if units(text) <= room {
+        return text.to_string();
+    }
+    let mut left = room.saturating_sub(1);
+    let kept: String = text
+        .chars()
+        .take_while(|c| match left.checked_sub(c.len_utf16()) {
+            Some(rest) => {
+                left = rest;
+                true
+            }
+            None => false,
+        })
+        .collect();
+    format!("{kept}…")
 }
 
 /// The tray glyph at a third of its opacity: the off beat of a block's flash.
@@ -111,18 +133,86 @@ pub fn flash(app: &AppHandle) {
     });
 }
 
-/// A Focus session's line in the tooltip, or the plain one when none runs.
-pub fn set_status(app: &AppHandle, status: Option<&str>) {
-    if let Some(icon) = app.tray_by_id(TRAY_ID) {
-        let text = status.map_or_else(|| tooltip(false), |s| format!("{DISPLAY_NAME} — {s}"));
-        let _ = icon.set_tooltip(Some(text));
+/// What the tooltip can say. Three writers on three threads, one line: each
+/// sets its own part, so none erases another's (v0.19).
+struct Parts {
+    indexing: bool,
+    focus: Option<String>,
+    awake: Option<String>,
+}
+
+static PARTS: std::sync::Mutex<Parts> = std::sync::Mutex::new(Parts {
+    // The walk is running when the tray is built.
+    indexing: true,
+    focus: None,
+    awake: None,
+});
+
+fn text_of(parts: &Parts) -> String {
+    let lines: Vec<&str> = [&parts.focus, &parts.awake]
+        .into_iter()
+        .filter_map(|p| p.as_deref())
+        .collect();
+    if lines.is_empty() {
+        tooltip(parts.indexing)
+    } else {
+        format!("{DISPLAY_NAME} — {}", lines.join(" · "))
     }
 }
 
-/// Update the tooltip to match the walk. Silent when there is no tray.
+/// Change one part and redraw. Two writers can finish out of order, so the
+/// text is read again until it stopped changing. The lock is never held over
+/// `set_tooltip`, which waits on the main thread. Silent when there is no tray.
+fn retell(app: &AppHandle, change: impl FnOnce(&mut Parts)) {
+    let read = || text_of(&PARTS.lock().unwrap_or_else(|p| p.into_inner()));
+    change(&mut PARTS.lock().unwrap_or_else(|p| p.into_inner()));
+    let Some(icon) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let mut text = read();
+    loop {
+        let _ = icon.set_tooltip(Some(&text));
+        let now = read();
+        if now == text {
+            return;
+        }
+        text = now;
+    }
+}
+
+/// A Focus session's line in the tooltip, or none when none runs.
+pub fn set_status(app: &AppHandle, status: Option<&str>) {
+    retell(app, |p| p.focus = status.map(str::to_string));
+}
+
+/// Update the tooltip to match the walk.
 pub fn set_indexing(app: &AppHandle, indexing: bool) {
-    if let Some(icon) = app.tray_by_id(TRAY_ID) {
-        let _ = icon.set_tooltip(Some(tooltip(indexing)));
+    retell(app, |p| p.indexing = indexing);
+}
+
+/// The menu, and the item that is in it only while Awake is on.
+struct AwakeItem {
+    menu: Menu<tauri::Wry>,
+    item: MenuItem<tauri::Wry>,
+    shown: std::sync::atomic::AtomicBool,
+}
+
+/// Awake's line in the tooltip and its way off in the menu; None = neither.
+/// Called from Awake's thread only.
+pub fn set_awake(app: &AppHandle, line: Option<&str>) {
+    use std::sync::atomic::Ordering::Relaxed;
+    retell(app, |p| p.awake = line.map(str::to_string));
+    let Some(awake) = app.try_state::<AwakeItem>() else {
+        return;
+    };
+    let changed = match (line.is_some(), awake.shown.load(Relaxed)) {
+        // After Open and Settings, above the separator and Quit.
+        (true, false) => awake.menu.insert(&awake.item, 2),
+        (false, true) => awake.menu.remove(&awake.item),
+        _ => return,
+    };
+    if changed.is_ok() {
+        awake.shown.store(line.is_some(), Relaxed);
     }
 }
 
@@ -152,6 +242,12 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
+    app.manage(AwakeItem {
+        menu: menu.clone(),
+        item: MenuItem::with_id(app, "tray_awake", "Turn off Keep Awake", true, None::<&str>)?,
+        shown: false.into(),
+    });
+
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         // The walk is running at this point: the tray says so until it lands.
         .tooltip(tooltip(true))
@@ -166,6 +262,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
                 crate::window::show(app, &bench);
             }
             "tray_settings" => crate::settings::open(app),
+            "tray_awake" => crate::awake::ipc::stop_from_tray(app),
             "tray_quit" => app.exit(0),
             _ => {}
         })
@@ -373,6 +470,27 @@ mod tests {
             "{}",
             line.len()
         );
+    }
+
+    /// Neither Focus's line nor the walk's end may erase Awake's, and all of it
+    /// fits Windows' 127 characters.
+    #[test]
+    fn v0_19_the_tooltip_carries_focus_and_awake_together() {
+        let mut parts = Parts {
+            indexing: true,
+            focus: focus_status(&view(&"🎯".repeat(300), 60_000, false), Some("Discord")),
+            awake: Some("Awake until turned off".into()),
+        };
+        let both = text_of(&parts);
+        assert!(
+            both.ends_with("blocked Discord · Awake until turned off"),
+            "{both}"
+        );
+        assert!(units(&both) <= 127, "{}", units(&both));
+        parts.focus = None;
+        assert_eq!(text_of(&parts), "Takyon — Awake until turned off");
+        parts.awake = None;
+        assert_eq!(text_of(&parts), tooltip(true));
     }
 
     #[test]

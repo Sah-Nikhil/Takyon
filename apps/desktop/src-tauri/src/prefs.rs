@@ -197,6 +197,9 @@ pub const FOCUS_LAST_LIST: &str = "focus.last_list";
 /// `"1"` once the built-in Focus sites' icons were fetched (ADR-0037).
 pub const FOCUS_ICONS_FETCHED: &str = "focus.icons_fetched";
 
+/// Whether Keep Awake holds the screen on too. `"1"`/`"0"`, default off.
+pub const AWAKE_SCREEN: &str = "awake.screen";
+
 /// Whether tapping the Windows key opens the Palette (v0.10). Default off.
 ///
 /// Not an accelerator: the Windows key is a modifier, so this arms a

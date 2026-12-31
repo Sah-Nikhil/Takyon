@@ -284,13 +284,16 @@ export type ClipRetention = "forever" | "6-months" | "1-month" | "1-week" | "1-d
  * Not a second window: a third WebView2 would cost the login budget and a large
  * share of the 150 MB ceiling. The warm Palette grows, and Escape goes back.
  */
-export type ViewKind = "clipboard-history" | "ask" | "web" | "focus";
+export type ViewKind = "clipboard-history" | "ask" | "web" | "focus" | "awake";
 
 /**
  * How tall a full-window View is, logical pixels. Mirrors `VIEW_HEIGHT` in
  * `window.rs`; a Rust test asserts they agree.
  */
 export const VIEW_HEIGHT = 560;
+
+/** How tall the Awake view is in Compact. Mirrors `AWAKE_VIEW_HEIGHT` in `window.rs`. */
+export const AWAKE_VIEW_HEIGHT = 404;
 
 /** One clipboard row as the history surface draws it. */
 export interface ClipRow {
@@ -886,6 +889,20 @@ export interface FocusStats {
   categories: { id: string; focusedMs: number }[];
   /** Block list keys by times blocked, most first, at most ten. */
   blocked: { key: string; count: number }[];
+}
+
+/* ------------------------------------------------------------------ Awake */
+
+/** `awake/ipc.rs`. Every change, whoever made it. Payload: [`AwakeView`]. */
+export const EVENT_AWAKE = "takyon://awake";
+
+/** `awake::ipc::View`: whether Keep Awake holds this PC up, and until when. */
+export interface AwakeView {
+  on: boolean;
+  /** Wall-clock ms. Absent while on = until turned off. */
+  endsAt?: number;
+  /** The screen too: what is held while on, the remembered choice while off. */
+  screen: boolean;
 }
 
 /**
