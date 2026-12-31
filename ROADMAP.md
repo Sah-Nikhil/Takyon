@@ -856,6 +856,21 @@ still opens whatever is called that, and the first-Entry budget holds.
 
 ---
 
+## v0.19 — Keep Awake
+
+**Goal:** Keep this PC awake from the launcher that is already running. Plan: [`docs/plans/v0.19-awake.md`](./docs/plans/v0.19-awake.md). Built and driven live on 2026-12-31; what was not driven is [`docs/tbd/v0.19.md`](./docs/tbd/v0.19.md).
+
+- [x] `Keep Awake` Command and view: until turned off, for a length, until a time
+- [x] Keep the screen on too, remembered; a tray line and a Turn off item
+- [x] Independent of Focus, tested on real Windows
+- [x] Budgets measured beside v0.13.1 on the same machine: no regression
+- [ ] The steps left in [`docs/verify/v0.19-awake.md`](./docs/verify/v0.19-awake.md)
+- [ ] macOS
+
+**Exit criteria:** A PC set to sleep after 1 minute stays up for the time asked, then sleeps.
+
+---
+
 ## v1.0 — Ship
 
 - [ ] NSIS installer into `C:\Program Files\Takyon` (UIAccess needs a trusted location), code signing

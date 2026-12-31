@@ -600,6 +600,13 @@ are set after build and it is shown with `SW_SHOWNOACTIVATE` (`bar::float_quietl
 because Tauri has no option for either and its `show()` activates. The hidden
 window is `focus::power::Watch`, testable on its own thread.
 
+**Awake (v0.19).** One `awake` thread, started by the first `awake_start` and
+blocked on an event and an absolute waitable timer; never a tick. It owns its own
+`SetThreadExecutionState` request, which Windows keeps per thread, so Focus's
+cannot end it nor the reverse. Rules sit behind `awake::session::Os`. The tray
+tooltip is composed from parts (`tray::Parts`), so Focus, Awake and the
+application walk never overwrite each other.
+
 ---
 
 ## 8. The IPC contract
@@ -750,6 +757,12 @@ no timezone logic. Contract checks for `FocusView`, `FocusSettings` and
 `FocusStats` live beside the structs. `focus_preview` returns `Refusal`s and is
 async: it walks the process table and the registry. `focus_members` resolves a
 Focus category against the apps Source for its Settings page.
+
+**Awake (v0.19)** adds `awake_view`, `awake_deadline`, `awake_start`,
+`awake_stop`, `awake_set_screen` and one event, `takyon://awake`, all carrying
+`AwakeView`. `awake_start` takes the typed text and Rust reads it again, so a
+clock time means that time however long the view was open. Errors cross as the
+sentence to show.
 
 **Third-party licences (About)** add one read-only command:
 
