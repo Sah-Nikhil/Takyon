@@ -119,6 +119,16 @@ export const PAGES: SettingsPage[] = [
         label: "Open Takyon with the Windows key",
         keywords: ["windows key", "super", "win", "start menu", "meta", "hook"],
       },
+      {
+        id: "picker-hotkey",
+        label: "Pick a color with",
+        keywords: ["color picker", "colour", "eyedropper", "hotkey", "shortcut", "powertoys"],
+      },
+      {
+        id: "picker-format",
+        label: "Copy colors as",
+        keywords: ["color picker", "colour", "hex", "rgb", "hsl", "oklch", "format"],
+      },
     ],
   },
   {

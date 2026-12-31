@@ -1022,3 +1022,52 @@ test("release notes list recent versions with labelled features", async ({ page 
   expect(opened).toContain(`https://github.com/Sah-Nikhil/Takyon/releases/tag/v${version}`);
   await expect(page.getByRole("button", { name: /older releases on GitHub/ })).toBeVisible();
 });
+
+/** v0.19. The default chord is PowerToys Color Picker's, so refused is a normal first view. */
+test("v0_19 a taken color picker shortcut says why inline and offers another", async ({ page }) => {
+  await page.goto("/?window=settings&picker=held");
+  await page.getByRole("button", { name: "Keyboard" }).click();
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("already holding Win+Shift+C");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("in the Palette instead")).toBeVisible();
+  await expect(page).toHaveScreenshot("settings-keyboard-picker-held.png");
+
+  const select = page.getByRole("combobox", { name: "Pick a color with" });
+  await select.click();
+  await page.getByRole("option", { name: "Ctrl + Alt + C", exact: true }).click();
+  await expect(select).toContainText("Ctrl + Alt + C");
+  await expect(alert).toHaveCount(0);
+});
+
+test("v0_19 a refused choice keeps the old shortcut, and Off is a choice", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("button", { name: "Keyboard" }).click();
+  const select = page.getByRole("combobox", { name: "Pick a color with" });
+
+  await select.click();
+  await page.getByRole("option", { name: "Win + Alt + C", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Kept Win+Shift+C");
+  await expect(select).toContainText("Win + Shift + C");
+
+  await select.click();
+  await page.getByRole("option", { name: "Off", exact: true }).click();
+  await expect(select).toContainText("Off");
+  await page.getByRole("button", { name: "Reset color picker shortcut to default" }).click();
+  await expect(select).toContainText("Win + Shift + C");
+});
+
+test("v0_19 the copied color format is chosen here and found by searching", async ({ page }) => {
+  await page.goto("/?window=settings");
+  await page.getByRole("searchbox").or(page.getByPlaceholder(/search/i)).first().fill("colour");
+  await expect(page.getByRole("button", { name: /Pick a color with/ })).toBeVisible();
+  await page.getByRole("button", { name: /Copy colors as/ }).click();
+
+  const select = page.getByRole("combobox", { name: "Copy colors as" });
+  await expect(select).toContainText("Hex");
+  await select.click();
+  await page.getByRole("option", { name: "OKLCH", exact: true }).click();
+  await expect(select).toContainText("OKLCH");
+  await expect(page.getByRole("status")).toHaveText("Applied");
+});
