@@ -95,6 +95,9 @@ windows = { version = "0.61", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_Shutdown",
   "Win32_System_SystemInformation",
+  # The color picker's overlay, driven on a desktop of its own: nothing appears
+  # on the screen in use and no input is synthesised.
+  "Win32_System_StationsAndDesktops",
 ] }
 
 [target.'cfg(windows)'.dependencies]
@@ -160,6 +163,12 @@ windows = { version = "0.61", features = [
   "Win32_System_Shutdown",
   # v0.17. `GetLocaleInfoEx(LOCALE_SSHORTTIME)`: 12- or 24-hour time answers.
   "Win32_Globalization",
+  # v0.19 color picker. Physical pixels per thread and per monitor, and
+  # `DwmFlush`: the screen is read only once the Palette is off it (ADR-0043).
+  "Win32_UI_HiDpi",
+  "Win32_Graphics_Dwm",
+  # `ImmDisableIME`: an input method would take the picker's Enter and arrows.
+  "Win32_UI_Input_Ime",
 ] }
 
 [target.'cfg(unix)'.dependencies]

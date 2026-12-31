@@ -9,4 +9,12 @@
 
 pub mod color;
 pub mod geometry;
+#[cfg(windows)]
+pub mod note;
+#[cfg(windows)]
+pub mod overlay;
+#[cfg(windows)]
+pub mod panel;
 pub mod session;
+#[cfg(windows)]
+pub mod surface;
