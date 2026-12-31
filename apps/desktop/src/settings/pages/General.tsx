@@ -1,11 +1,11 @@
 /**
  * General: the switches that are about Takyon rather than about one feature.
  *
- * One control, and that is not an oversight. Appearance moved to its own page at
- * v0.10 — it grew a five-theme picker and a window-mode control, which is a page
- * rather than a group — and everything else here belongs to a feature and lives
- * on that feature's page. A General page that collected things because they had
- * nowhere else to go is exactly what the two-tier navigation exists to prevent.
+ * Two controls, and that is not an oversight: starting with Windows, and what
+ * Keep Awake does to the screen, which is one switch and so no page of its own
+ * (v0.19). Everything else belongs to a feature and lives on that feature's
+ * page. A General page that collected things because they had nowhere else to go
+ * is exactly what the two-tier navigation exists to prevent.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -32,6 +32,19 @@ export function General() {
     void api.autostartIsEnabled().then(setAutostart);
   }, []);
 
+  // Not in the preferences snapshot: the Awake view changes it too, and a
+  // running session is what answers for it then.
+  const [screen, setScreen] = useState<boolean | null>(null);
+  useEffect(() => {
+    const off = api.onAwake((v) => setScreen(v.screen));
+    void api.awakeView().then((v) => setScreen(v.screen));
+    return off;
+  }, []);
+  const screenApplied = useApplied(
+    async (on: boolean) => void (await api.awakeSetScreen(on)),
+    async () => (await api.awakeView()).screen,
+  );
+
   const startup = useApplied(api.autostartSetEnabled, api.autostartIsEnabled);
 
   const toggleAutostart = useCallback(
@@ -43,25 +56,43 @@ export function General() {
   );
 
   return (
-    <Group>
-      <Row
-        id="autostart"
-        label="Start Takyon when I log in"
-        applied={startup.applied}
-        error={startup.error}
-        description={
-          DEV
-            ? "Unavailable in a development build. Registering here would write a startup entry pointing at target\\debug\\, which would survive uninstalling the real app."
-            : "The launcher needs to already be running for the hotkey to answer."
-        }
-      >
-        <Switch
+    <>
+      <Group>
+        <Row
+          id="autostart"
           label="Start Takyon when I log in"
-          checked={autostart ?? false}
-          disabled={DEV || autostart === null}
-          onChange={toggleAutostart}
-        />
-      </Row>
-    </Group>
+          applied={startup.applied}
+          error={startup.error}
+          description={
+            DEV
+              ? "Unavailable in a development build. Registering here would write a startup entry pointing at target\\debug\\, which would survive uninstalling the real app."
+              : "The launcher needs to already be running for the hotkey to answer."
+          }
+        >
+          <Switch
+            label="Start Takyon when I log in"
+            checked={autostart ?? false}
+            disabled={DEV || autostart === null}
+            onChange={toggleAutostart}
+          />
+        </Row>
+      </Group>
+      <Group title="Keep Awake">
+        <Row
+          id="awake-screen"
+          label="Keep the screen on too"
+          applied={screenApplied.applied}
+          error={screenApplied.error}
+          description="While Keep Awake is on. Off, the screen turns off as usual and the PC stays awake behind it. Windows still turns it off once you lock."
+        >
+          <Switch
+            label="Keep the screen on too"
+            checked={screen ?? false}
+            disabled={screen === null}
+            onChange={(on) => void screenApplied.apply(on, setScreen)}
+          />
+        </Row>
+      </Group>
+    </>
   );
 }

@@ -30,6 +30,8 @@ import {
   type WebSettings,
   EVENT_SEARCH,
   EVENT_FOCUS,
+  EVENT_AWAKE,
+  type AwakeView,
   type BlockList,
   type FocusBangLine,
   type FocusCategories,
@@ -799,3 +801,31 @@ export const focusStats = (days: number) =>
   inTauri
     ? invoke<FocusStats>("focus_stats", { days, utcOffsetMin: -new Date().getTimezoneOffset() })
     : mock.focusStats(days);
+
+/* ------------------------------------------------------------------ Awake */
+
+export const awakeView = () =>
+  inTauri ? invoke<AwakeView>("awake_view") : mock.awakeView();
+
+/** When a typed line would end, ms; null = until turned off. Rejects with why not. */
+export const awakeDeadline = (text: string) =>
+  inTauri ? invoke<number | null>("awake_deadline", { text }) : mock.awakeDeadline(text);
+
+/** Start, or replace what runs. Rejects with the sentence to show. */
+export const awakeStart = (text: string) =>
+  inTauri ? invoke<AwakeView>("awake_start", { text }) : mock.awakeStart(text);
+
+export const awakeStop = () =>
+  inTauri ? invoke<AwakeView>("awake_stop") : mock.awakeStop();
+
+/** Remembered, and applied at once to a running session. */
+export const awakeSetScreen = (on: boolean) =>
+  inTauri ? invoke<AwakeView>("awake_set_screen", { on }) : mock.awakeSetScreen(on);
+
+export function onAwake(cb: (view: AwakeView) => void): () => void {
+  if (!inTauri) return mock.onAwake(cb);
+  const p = listen<AwakeView>(EVENT_AWAKE, (e) => cb(e.payload));
+  return () => {
+    void p.then((un) => un());
+  };
+}
