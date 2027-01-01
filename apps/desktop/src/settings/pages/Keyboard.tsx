@@ -1,5 +1,5 @@
 /**
- * Keyboard: the two ways to open the Palette.
+ * Keyboard: the two ways to open the Palette, then the color picker's shortcut.
  *
  * They are two because they are two *mechanisms*, not two preferences. The chord
  * is an accelerator, registered with `RegisterHotKey` through
@@ -19,6 +19,7 @@ import * as api from "@/api";
 import { Select } from "@/components/Select";
 import { preferences, setSuperHotkey } from "@/prefs";
 import { Group, ResetAction, Row, Switch } from "../controls";
+import { ColorPicker } from "./ColorPicker";
 
 /** Matches Rust's `hotkey::DEFAULT_ACCELERATOR`; the reset button offers it. */
 const DEFAULT = "Alt+Space";
@@ -81,53 +82,56 @@ export function Keyboard() {
   }, [live]);
 
   return (
-    <Group>
-      <Row
-        id="hotkey"
-        label="Open Takyon with"
-        applied={applied}
-        reset={live !== DEFAULT && (
-          <ResetAction label="Reset hotkey to default" onClick={(e) => {
-            refocus.current = e.currentTarget === document.activeElement;
-            void bind(DEFAULT);
-          }} />
-        )}
-        error={status?.error ?? null}
-        description={
-          status && !status.registered
-            ? "Nothing is bound. Pick another chord — the launcher is running, but only the tray can reach it."
-            : "Pressed anywhere in Windows. Alt+Space is contested: PowerToys Run and the classic window menu both want it."
-        }
-      >
-        {/*
-          A dropdown since v0.10, where six chips used to sit. The chips were the
-          whole control once; now there is a switch above them and a list that
-          reads as one choice belongs in a list. `Select` is already
-          keyboard-complete — arrows, typeahead, Home, End.
-        */}
-        <div ref={picker}>
-          <Select
-            label="Open Takyon with"
-            value={live}
-            options={choices.map((c) => ({ value: c, label: c.replace(/\+/g, " + ") }))}
-            onChange={(next) => next && void bind(next)}
-            className="w-48"
-          />
-        </div>
-      </Row>
+    <>
+      <Group>
+        <Row
+          id="hotkey"
+          label="Open Takyon with"
+          applied={applied}
+          reset={live !== DEFAULT && (
+            <ResetAction label="Reset hotkey to default" onClick={(e) => {
+              refocus.current = e.currentTarget === document.activeElement;
+              void bind(DEFAULT);
+            }} />
+          )}
+          error={status?.error ?? null}
+          description={
+            status && !status.registered
+              ? "Nothing is bound. Pick another chord — the launcher is running, but only the tray can reach it."
+              : "Pressed anywhere in Windows. Alt+Space is contested: PowerToys Run and the classic window menu both want it."
+          }
+        >
+          {/*
+            A dropdown since v0.10, where six chips used to sit. The chips were the
+            whole control once; now there is a switch above them and a list that
+            reads as one choice belongs in a list. `Select` is already
+            keyboard-complete — arrows, typeahead, Home, End.
+          */}
+          <div ref={picker}>
+            <Select
+              label="Open Takyon with"
+              value={live}
+              options={choices.map((c) => ({ value: c, label: c.replace(/\+/g, " + ") }))}
+              onChange={(next) => next && void bind(next)}
+              className="w-48"
+            />
+          </div>
+        </Row>
 
-      <Row
-        id="super-hotkey"
-        label="Open Takyon with the Windows key"
-        error={superError}
-        description="Tapping it opens the Palette instead of the Start menu. Holding it is untouched — Win+R, Win+E and Win+L all still work. Like the chord above, it cannot reach a window running as administrator."
-      >
-        <Switch
+        <Row
+          id="super-hotkey"
           label="Open Takyon with the Windows key"
-          checked={superKey}
-          onChange={(on) => void toggleSuper(on)}
-        />
-      </Row>
-    </Group>
+          error={superError}
+          description="Tapping it opens the Palette instead of the Start menu. Holding it is untouched — Win+R, Win+E and Win+L all still work. Like the chord above, it cannot reach a window running as administrator."
+        >
+          <Switch
+            label="Open Takyon with the Windows key"
+            checked={superKey}
+            onChange={(on) => void toggleSuper(on)}
+          />
+        </Row>
+      </Group>
+      <ColorPicker />
+    </>
   );
 }

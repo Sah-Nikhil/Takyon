@@ -494,3 +494,16 @@ test("a calculation carries no kind label", async ({ page }) => {
   await input.fill("12*1.18");
   await expect(page.getByRole("option").first()).not.toContainText("Application");
 });
+
+/** v0.19. Every other Command opens a surface in the Palette; this one leaves it. */
+test("v0_19 Pick Color leaves the Palette rather than opening a surface in it", async ({ page }) => {
+  const input = await open(page);
+  await input.fill("color");
+  await expect(page.getByRole("option").first()).toContainText("Pick Color");
+  await page.keyboard.press("Enter");
+
+  // Hidden, so empty again, and no Clipboard History behind it.
+  await expect(input).toHaveValue("");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.getByPlaceholder(/clipboard/i)).toHaveCount(0);
+});

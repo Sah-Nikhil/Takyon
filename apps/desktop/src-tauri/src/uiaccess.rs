@@ -83,11 +83,17 @@ pub fn start(app: &AppHandle) {
 /// path. Foreground a millisecond late is invisible; a stalled show is not.
 #[cfg(windows)]
 pub fn request_foreground(win: &WebviewWindow) {
+    let Ok(hwnd) = win.hwnd() else { return };
+    request_foreground_raw(hwnd.0 as isize);
+}
+
+/// The same for a window Tauri did not make: the color picker's.
+#[cfg(windows)]
+pub fn request_foreground_raw(hwnd: isize) {
     if !HELPER_RUNNING.load(Ordering::Relaxed) {
         return;
     }
-    let Ok(hwnd) = win.hwnd() else { return };
-    let raw = hwnd.0 as usize as u64;
+    let raw = hwnd as usize as u64;
 
     std::thread::spawn(move || {
         if let Err(e) = send(raw) {

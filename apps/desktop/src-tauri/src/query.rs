@@ -821,6 +821,9 @@ impl Pipeline {
                 | CommandId::FocusPause
                 | CommandId::FocusResume
                 | CommandId::KeepAwake => Ok(()),
+                // Started by `lib.rs`, which has the window; refused in words
+                // where there is no picker.
+                CommandId::PickColor => crate::picker::available(),
             };
         }
         if let Some(row) = clip_id(id) {

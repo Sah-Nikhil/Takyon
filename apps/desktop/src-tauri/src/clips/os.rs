@@ -28,6 +28,12 @@ pub trait ClipboardStore: Send + Sync {
     /// Replace the clipboard with `text`.
     fn write_text(&self, text: &str) -> Result<(), String>;
 
+    /// The same, with one of our windows named as the owner, so the watcher
+    /// records the copy as Takyon's and not as the app in front (v0.19).
+    fn write_text_as(&self, _owner: isize, text: &str) -> Result<(), String> {
+        self.write_text(text)
+    }
+
     /// Replace the clipboard with an image, given as PNG bytes.
     ///
     /// Defaulted to a refusal: only Windows captures images (v0.14), so only
@@ -110,7 +116,11 @@ impl ClipboardStore for WindowsClipboard {
     }
 
     fn write_text(&self, text: &str) -> Result<(), String> {
-        crate::launch::copy_to_clipboard(text)
+        crate::launch::copy_to_clipboard(text, None)
+    }
+
+    fn write_text_as(&self, owner: isize, text: &str) -> Result<(), String> {
+        crate::launch::copy_to_clipboard(text, Some(owner))
     }
 
     fn write_image(&self, png: &[u8]) -> Result<(), String> {
@@ -297,6 +307,46 @@ mod tests {
 
         if let Some(before) = before {
             let _ = clipboard.write_text(&before);
+        }
+    }
+
+    /// What makes a picked colour a Takyon clip whichever app is in front.
+    #[cfg(windows)]
+    #[test]
+    fn v0_19_a_write_can_name_the_window_that_owns_it() {
+        use windows::core::w;
+        use windows::Win32::System::DataExchange::GetClipboardOwner;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
+        };
+
+        let _real = real_clipboard();
+        let before = host().read_text();
+        unsafe {
+            let owner = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("takyon-clipboard-owner-test"),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            host().write_text_as(owner.0 as isize, "#ff8800").unwrap();
+            assert_eq!(GetClipboardOwner().unwrap(), owner);
+            assert_eq!(host().read_text().as_deref(), Some("#ff8800"));
+            let _ = DestroyWindow(owner);
+        }
+        // The text outlives the window that wrote it.
+        assert_eq!(host().read_text().as_deref(), Some("#ff8800"));
+        if let Some(before) = before {
+            let _ = host().write_text(&before);
         }
     }
 

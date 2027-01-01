@@ -63,6 +63,8 @@ import {
   type SettingsSnapshot,
   type ShowPayload,
   type ThirdPartyLicences,
+  type ColorFormat,
+  type PickerSettings,
 } from "@takyon/shared";
 import { mock } from "./api.mock";
 
@@ -263,6 +265,19 @@ export const setHotkey = (accelerator: string) =>
   inTauri
     ? invoke<HotkeyStatus>("set_hotkey", { accelerator })
     : mock.setHotkey(accelerator);
+
+/** The color picker's shortcut and copied format (v0.19). */
+export const pickerSettings = () =>
+  inTauri ? invoke<PickerSettings>("picker_settings") : mock.pickerSettings();
+
+/** Rebind the picker, or `"off"`. The response is the truth, as in `setHotkey`. */
+export const setPickerHotkey = (choice: string) =>
+  inTauri
+    ? invoke<PickerSettings>("set_picker_hotkey", { choice })
+    : mock.setPickerHotkey(choice);
+
+export const setPickerFormat = (value: ColorFormat) =>
+  inTauri ? invoke<void>("set_picker_format", { value }) : mock.setPickerFormat(value);
 
 /** Executables whose clipboard is never recorded (ADR-0006). */
 export const clipBlocklist = () =>
