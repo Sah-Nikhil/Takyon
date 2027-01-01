@@ -16,6 +16,10 @@ change. A `**Still open.**` paragraph after the bullets says what is not done.
 `## Unreleased` collects work not yet released; rename it to the version when
 releasing, since `bun run release` publishes only a `## v{version}` section.
 
+## Unreleased
+
+- **Keep Awake.** Type `awake` to stop this PC sleeping until you turn it off, for a length like `2h`, or until a time like `4:30pm`. It can keep the screen on too, and the tray shows when it ends.
+
 ## v0.13.1 — No duplicate clips
 
 - **No duplicate clips.** Copying or pasting something already in clipboard history moves it to the top instead of adding it again, for text and images. Duplicates saved by earlier versions are merged on the next start.

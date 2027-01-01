@@ -58,3 +58,4 @@ it.
 | [`v0.11.1.md`](./v0.11.1.md) | v0.11.1 Agent spawning | [`../plans/v0.11.1-agent-spawning.md`](../plans/v0.11.1-agent-spawning.md) |
 | [`v0.11.2.md`](./v0.11.2.md) | v0.11.2 Agent fallback and a faster `!s` | [`../adr/0041-a-turn-falls-through-the-agent-order.md`](../adr/0041-a-turn-falls-through-the-agent-order.md) |
 | [`v0.16.md`](./v0.16.md) | v0.16 Focus (written ahead of the build) | [`../plans/v0.16-focus.md`](../plans/v0.16-focus.md) |
+| [`v0.19-awake.md`](./v0.19-awake.md) | v0.19 Keep Awake | [`../plans/v0.19-awake.md`](../plans/v0.19-awake.md) |

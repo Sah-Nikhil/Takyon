@@ -611,3 +611,86 @@ fn notices_reader_uses_first_existing_file_without_reencoding() {
         body
     );
 }
+
+/// `interface AwakeView`. `endsAt` must be absent, not null, without an end.
+#[test]
+fn v0_19_an_awake_view_carries_exactly_the_fields_ipc_ts_declares() {
+    use takyon_lib::awake::{ipc as awake_ipc, Awake, Hold, Os, Poke, Woke};
+
+    struct Idle(std::sync::mpsc::Receiver<()>);
+    impl Os for Idle {
+        fn request(&mut self, _: Option<Hold>) -> bool {
+            true
+        }
+        fn arm(&mut self, _: Option<u64>) -> bool {
+            true
+        }
+        fn wait(&mut self) -> Woke {
+            let _ = self.0.recv();
+            Woke::Other
+        }
+    }
+
+    let app = mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            awake_ipc::awake_view,
+            awake_ipc::awake_deadline,
+            awake_ipc::awake_start,
+            awake_ipc::awake_stop,
+            awake_ipc::awake_set_screen
+        ])
+        .build(mock_context(noop_assets()))
+        .expect("mock app");
+    app.manage(Arc::new(Prefs::open(None).expect("in-memory settings.db")));
+    app.manage(Arc::new(Awake::with_os(
+        Box::new(|| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let poke: Poke = Arc::new(move || {
+                let _ = tx.send(());
+            });
+            Some((Box::new(Idle(rx)) as Box<dyn Os>, poke))
+        }),
+        Arc::new(|_| {}),
+    )));
+    let webview = tauri::WebviewWindowBuilder::new(&app, "palette", Default::default())
+        .build()
+        .expect("mock window");
+    let none = || serde_json::json!({});
+
+    assert_eq!(
+        call(&webview, "awake_view", none()),
+        serde_json::json!({ "on": false, "screen": false })
+    );
+    assert_eq!(
+        call(&webview, "awake_start", serde_json::json!({ "text": "" })),
+        serde_json::json!({ "on": true, "screen": false })
+    );
+    // Applied to what runs, and remembered once it is off.
+    let screen = call(
+        &webview,
+        "awake_set_screen",
+        serde_json::json!({ "on": true }),
+    );
+    assert_eq!(screen, serde_json::json!({ "on": true, "screen": true }));
+
+    let timed = call(
+        &webview,
+        "awake_start",
+        serde_json::json!({ "text": "45m" }),
+    );
+    let mut keys: Vec<_> = timed.as_object().unwrap().keys().collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["endsAt", "on", "screen"]);
+    let ends_at = timed["endsAt"].as_u64().expect("epoch ms");
+    let preview = call(
+        &webview,
+        "awake_deadline",
+        serde_json::json!({ "text": "45m" }),
+    );
+    assert!(preview.as_u64().expect("epoch ms").abs_diff(ends_at) < 60_000);
+
+    assert_eq!(
+        call(&webview, "awake_stop", none()),
+        serde_json::json!({ "on": false, "screen": true })
+    );
+}

@@ -53,6 +53,7 @@ import type {
   UpdateProgress,
   ThirdPartyLicences,
 } from "@takyon/shared";
+import { AWAKE_COMMAND_FIXTURE, awakeCommands, awakeMock } from "./awake/mock";
 
 type ShowListener = (payload: ShowPayload) => void;
 
@@ -1472,6 +1473,7 @@ export const mock = {
             ...calcFixture(q),
             ...[...FIXTURES, COMMAND_FIXTURE].filter((e) => matches(e, q)),
             ...focusCommands(q),
+            ...awakeCommands(q),
           ]
         : // Expanded's first view (v0.10). Rust answers the empty line with the
           // top Frecency Entries in that mode only; here the same branch hands
@@ -1491,7 +1493,7 @@ export const mock = {
     const entry = entryId.startsWith("calc:")
       ? { actions: ["copy_answer"] }
       : (CLIP_FIXTURES.find((e) => e.id === entryId) ??
-        [...FIXTURES, COMMAND_FIXTURE, ...FOCUS_COMMAND_FIXTURES].find((e) => e.id === entryId));
+        [...FIXTURES, COMMAND_FIXTURE, ...FOCUS_COMMAND_FIXTURES, AWAKE_COMMAND_FIXTURE].find((e) => e.id === entryId));
     // `flatMap`, not `map().filter(Boolean)`: with `noUncheckedIndexedAccess`
     // the lookup is `Action | undefined` and `filter` does not narrow it.
     // Returning `[]` for an unknown id also mirrors Rust.
@@ -1948,4 +1950,5 @@ export const mock = {
     };
   },
   ...focusMock,
+  ...awakeMock(mockDuration),
 };

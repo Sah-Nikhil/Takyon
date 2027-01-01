@@ -100,6 +100,11 @@ pub fn split_tail(line: &str, local_ms_of_day: u32) -> Tail<'_> {
     }
 }
 
+/// Whether `text` names a clock time rather than a length.
+pub fn is_until(text: &str) -> bool {
+    until(&text.trim().to_ascii_lowercase()).is_some()
+}
+
 /// Text after `until`/`till`/`til`, or None when `t` is a length.
 fn until(t: &str) -> Option<&str> {
     let (word, rest) = t.split_once(char::is_whitespace).unwrap_or((t, ""));

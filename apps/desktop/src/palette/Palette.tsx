@@ -39,6 +39,7 @@ import { SearchView } from "./SearchView";
 import { CalcCard } from "./CalcCard";
 import { ClipboardHistory } from "./ClipboardHistory";
 import { FocusView } from "@/focus/FocusView";
+import { AwakeView } from "@/awake/AwakeView";
 import type { Intent as FocusIntent } from "@/focus/FocusRunning";
 import { liveTheme } from "@/focus/FocusForm";
 import { lengthText } from "@/focus/format";
@@ -476,6 +477,8 @@ export function Palette() {
         if (focus) {
           setFocusIntent(focus);
           openView("focus");
+        } else if (entryId === "command:keep-awake") {
+          openView("awake");
         } else {
           openView("clipboard-history");
         }
@@ -720,6 +723,14 @@ export function Palette() {
     return (
       <div className="relative flex h-full w-full flex-col p-2">
         <FocusView intent={focusIntent} initialGoal={focusGoal} onClose={closeView} />
+      </div>
+    );
+  }
+
+  if (view === "awake") {
+    return (
+      <div className="relative flex h-full w-full flex-col p-2">
+        <AwakeView onClose={closeView} />
       </div>
     );
   }

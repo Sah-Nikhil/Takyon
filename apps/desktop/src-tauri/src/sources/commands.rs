@@ -37,6 +37,8 @@ pub enum CommandId {
     FocusComplete,
     FocusPause,
     FocusResume,
+    /// v0.19. Opens the Awake view: the chooser, or what is running.
+    KeepAwake,
 }
 
 impl CommandId {
@@ -48,6 +50,7 @@ impl CommandId {
             CommandId::FocusComplete => "focus-complete",
             CommandId::FocusPause => "focus-pause",
             CommandId::FocusResume => "focus-resume",
+            CommandId::KeepAwake => "keep-awake",
         }
     }
 
@@ -63,6 +66,7 @@ impl CommandId {
             "focus-complete" => Some(CommandId::FocusComplete),
             "focus-pause" => Some(CommandId::FocusPause),
             "focus-resume" => Some(CommandId::FocusResume),
+            "keep-awake" => Some(CommandId::KeepAwake),
             _ => None,
         }
     }
@@ -99,6 +103,12 @@ const TABLE: &[(CommandId, &str, &str, &[&str])] = &[
         "Resume Focus Session",
         "Takyon",
         &["focus", "continue"],
+    ),
+    (
+        CommandId::KeepAwake,
+        "Keep Awake",
+        "Takyon",
+        &["caffeine", "sleep", "no sleep", "stay on", "screen on"],
     ),
 ];
 
@@ -245,6 +255,16 @@ mod tests {
         ] {
             assert_eq!(CommandId::from_entry(&id.entry_id()), Some(id));
         }
+    }
+
+    #[test]
+    fn v0_19_keep_awake_is_found_by_name_and_by_what_it_is_for() {
+        for needle in ["awake", "keep aw", "caffeine", "sleep"] {
+            assert_eq!(hits(needle)[0].title, "Keep Awake", "{needle}");
+        }
+        let id = CommandId::KeepAwake.entry_id();
+        assert_eq!(id.as_str(), "command:keep-awake");
+        assert_eq!(CommandId::from_entry(&id), Some(CommandId::KeepAwake));
     }
 
     #[test]

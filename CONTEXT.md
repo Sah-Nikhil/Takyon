@@ -246,3 +246,11 @@ Stopping a whole Focus session for a break: nothing is blocked and the clock
 stops until the break ends. Free in a Soft session, behind friction in a Strict
 one.
 _Avoid_: snooze, suspend, break mode
+
+### Awake
+
+**Keep Awake**:
+Holding off this PC's idle sleep, and optionally its screen's, until turned off or
+until a set time. Independent of any Focus session, never stored, and off when
+Takyon quits.
+_Avoid_: caffeine, awake mode, stay-awake session, power mode

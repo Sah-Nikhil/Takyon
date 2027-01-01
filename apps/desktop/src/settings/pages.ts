@@ -39,6 +39,11 @@ export const PAGES: SettingsPage[] = [
         label: "Start Takyon when I log in",
         keywords: ["autostart", "startup", "login", "boot"],
       },
+      {
+        id: "awake-screen",
+        label: "Keep the screen on too",
+        keywords: ["keep awake", "sleep", "display", "monitor", "caffeine"],
+      },
     ],
   },
   {

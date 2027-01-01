@@ -13,6 +13,7 @@
 pub mod actions;
 pub mod agents;
 pub mod aliases;
+pub mod awake;
 pub mod bang;
 pub mod bench;
 pub mod clips;
@@ -284,6 +285,7 @@ fn set_view(app: tauri::AppHandle, view: Option<String>) {
         Some("ask") => Some(window::View::Ask),
         Some("web") => Some(window::View::Web),
         Some("focus") => Some(window::View::Focus),
+        Some("awake") => Some(window::View::Awake),
         _ => None,
     };
     window::set_view(&app, view);
@@ -828,6 +830,11 @@ pub fn run() {
             focus::ipc::focus_bar_reveal,
             focus::ipc::focus_clear_history,
             focus::ipc::focus_stats,
+            awake::ipc::awake_view,
+            awake::ipc::awake_deadline,
+            awake::ipc::awake_start,
+            awake::ipc::awake_stop,
+            awake::ipc::awake_set_screen,
             update::update_check,
             update::update_install,
             update::update_install_now,
@@ -999,6 +1006,7 @@ pub fn run() {
             let focus_page: focus::ipc::PagePath = Arc::new(std::sync::Mutex::new(None));
             app.manage(focus.clone());
             app.manage(focus_page.clone());
+            awake::ipc::manage(&handle, prefs.clone());
 
             // The first thing that makes the app useful, and it stays first.
             // Reads `settings.db` so a rebound hotkey survives a restart: one
