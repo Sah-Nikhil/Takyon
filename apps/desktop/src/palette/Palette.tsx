@@ -11,11 +11,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import {
+  BANNER_MARGIN,
   CALC_CAPTION_HEIGHT,
   CALC_CARD_HEIGHT,
   LIST_CHROME,
   MAX_VISIBLE_ROWS,
   ROW_HEIGHT,
+  menuHeight,
   type Action,
   type Entry,
   type EntryKind,
@@ -121,6 +123,8 @@ export function Palette() {
     resized the window by then, so the two can never disagree on screen.
    */
   const [mode, setWindowMode] = useState(() => preferences().windowMode);
+  /** `settingsRev` of the last snapshot read. Null until the first show. */
+  const settingsRead = useRef<number | null>(null);
   /*
     The `!c` Mode's state for this keystroke, or null. Rust decides, because
     `bang.rs` owns the grammar and which Agent answers is a stored preference.
@@ -156,6 +160,8 @@ export function Palette() {
   const filesBang = value.trimStart().toLowerCase().startsWith("!e");
   const inputRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
+  /** The banner as measured, for the menu to leave room above it. */
+  const [bannerHeight, setBannerHeight] = useState(0);
 
   /*
     Sequence numbers (IMPLEMENTATION_PLAN §3).
@@ -291,20 +297,34 @@ export function Palette() {
       // A failed install says so once; an install still downloading keeps going.
       setNoticeBusy((b) => (b && typeof b === "object" && "error" in b ? null : b));
       setShown(true);
-      // The Settings window may have written a preference while the Palette was
-      // hidden. Re-reading here is what makes the two windows agree without any
-      // cross-window plumbing (see prefs.ts). The calculator's Mode is no longer
-      // pushed back: since v0.6 Rust stores it and read it at startup.
-      void refresh().then((next) => {
-        setWindowMode(next.windowMode);
-        /*
-          Expanded has to ask again, and only Expanded. The query effect rides
-          `value`, which was already empty, so clearing it re-runs nothing. In
-          Compact that is right; in Expanded the empty line *is* the first view,
-          so the same code left a 520px window with nothing in it.
-         */
-        if (next.windowMode === "expanded") runQuery("");
-      });
+      /*
+        Expanded has to ask again, and only Expanded. The query effect rides
+        `value`, which was already empty, so clearing it re-runs nothing. In
+        Compact that is right; in Expanded the empty line *is* the first view,
+        so the same code left a 520px window with nothing in it.
+       */
+      const firstView = (windowMode: string) => {
+        if (windowMode === "expanded") runQuery("");
+      };
+      /*
+        The Settings window may have written a preference while the Palette was
+        hidden. Every show says whether anything was, so the two windows agree
+        without cross-window plumbing (prefs.ts), and a show with nothing new
+        costs no read and no second render (v0.20).
+       */
+      if (settingsRead.current === payload.settingsRev) {
+        firstView(preferences().windowMode);
+      } else {
+        void refresh().then(
+          (next) => {
+            // Only once read: a failed read is tried again on the next show.
+            settingsRead.current = payload.settingsRev;
+            setWindowMode(next.windowMode);
+            firstView(next.windowMode);
+          },
+          () => firstView(preferences().windowMode),
+        );
+      }
       inputRef.current?.focus();
 
       // Two frames, not one. The first rAF callback runs *before* the browser
@@ -324,6 +344,20 @@ export function Palette() {
     // `runQuery` is stable, so this listener is still registered once per mount.
   }, [runQuery]);
 
+  /*
+    The keyboard arrives after the show event since v0.20, and a slow handover
+    can outlast both focus calls above. Only when nothing holds focus: the menu
+    and the views keep theirs.
+   */
+  useEffect(() => {
+    const claim = () => {
+      const held = document.activeElement;
+      if (held === null || held === document.body) inputRef.current?.focus();
+    };
+    window.addEventListener("focus", claim);
+    return () => window.removeEventListener("focus", claim);
+  }, []);
+
   useEffect(() => {
     return api.onHide(() => {
       setShown(false);
@@ -332,7 +366,7 @@ export function Palette() {
       // only catches the React half up.
       setView(null);
       // Cleared on hide, not just on the next show. `window::hide` resets the
-      // shape and shrinks the window to one row, so eight rows left mounted
+      // shape and clips the window to one row, so eight rows left mounted
       // behind it disagree with the window for as long as it stays hidden.
       // No `setActionMenu(null)`: `reset_shape` already did that.
       setValue("");
@@ -362,7 +396,11 @@ export function Palette() {
       void api.setBannerHeight(0);
       return;
     }
-    const report = () => void api.setBannerHeight(el.getBoundingClientRect().height);
+    const report = () => {
+      const { height } = el.getBoundingClientRect();
+      setBannerHeight(height);
+      void api.setBannerHeight(height);
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(el);
@@ -774,7 +812,22 @@ export function Palette() {
   }
 
   return (
-    <div className="relative flex h-full w-full flex-col p-2">
+    /*
+      Compact is as tall as its content, never the window: the window keeps one
+      height and Rust clips it (`window::clip`). The menu is laid over this box,
+      so an open one has to make a short Palette tall enough to hold it.
+     */
+    <div
+      className={`relative flex w-full flex-col p-2 ${expanded ? "h-full" : ""}`}
+      style={
+        menu && !expanded
+          ? {
+              minHeight:
+                menuHeight(menu.length) + (bannerHeight > 0 ? bannerHeight + BANNER_MARGIN : 0),
+            }
+          : undefined
+      }
+    >
       <Command
         shouldFilter={false}
         value={selected}

@@ -235,6 +235,7 @@ pub fn ui_scale_percent(value: Option<&str>) -> u32 {
 /// The `settings` table.
 pub struct Prefs {
     conn: Mutex<Connection>,
+    revision: std::sync::atomic::AtomicU64,
 }
 
 impl Prefs {
@@ -257,18 +258,38 @@ impl Prefs {
         )?;
         Ok(Prefs {
             conn: Mutex::new(conn),
+            // Never 0, which is what "no settings at all" reads as.
+            revision: 1.into(),
         })
+    }
+
+    /// Moves on every write. Lets a window keep its copy until it is out of date,
+    /// instead of rereading `settings.db` on every show (v0.20).
+    pub fn revision(&self) -> u64 {
+        self.revision.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// After the write, never before: a reader that sees the new number must
+    /// also see the new value.
+    fn changed(&self) {
+        self.revision
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// The stored value, or `None` if nothing has been written.
     pub fn get(&self, key: &str) -> Option<String> {
         let conn = self.conn.lock().ok()?;
-        conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
-            r.get::<_, String>(0)
-        })
-        .optional()
-        .ok()
-        .flatten()
+        let read = conn
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional();
+        // Reads as unset, and must not be kept as such: moving the number has
+        // the Palette ask again on its next show.
+        if read.is_err() {
+            self.changed();
+        }
+        read.ok().flatten()
     }
 
     /// Write `value` only if `key` holds nothing. True when it was written.
@@ -282,6 +303,9 @@ impl Prefs {
              ON CONFLICT(key) DO NOTHING",
             params![key, value],
         )?;
+        if changed > 0 {
+            self.changed();
+        }
         Ok(changed > 0)
     }
 
@@ -292,6 +316,7 @@ impl Prefs {
              ON CONFLICT(key) DO UPDATE SET value = ?2",
             params![key, value],
         )?;
+        self.changed();
         Ok(())
     }
 
@@ -303,6 +328,7 @@ impl Prefs {
     pub fn remove(&self, key: &str) -> Result<()> {
         let conn = self.conn.lock().expect("prefs mutex");
         conn.execute("DELETE FROM settings WHERE key = ?1", params![key])?;
+        self.changed();
         Ok(())
     }
 }
@@ -331,6 +357,25 @@ mod tests {
         assert_eq!(p.get(CLIPS_RETENTION).as_deref(), Some("forever"));
         p.set(CLIPS_RETENTION, "1-day").unwrap();
         assert_eq!(p.get(CLIPS_RETENTION).as_deref(), Some("1-day"));
+    }
+
+    /// A write that did not move the number would leave the Palette on the old
+    /// setting until a restart, so all three ways to write are covered.
+    #[test]
+    fn v0_20_every_write_moves_the_revision_and_reads_do_not() {
+        let p = Prefs::open(None).unwrap();
+        let mut last = p.revision();
+        let mut moved = |p: &Prefs| std::mem::replace(&mut last, p.revision()) != p.revision();
+        p.set(UI_SIZE, "small").unwrap();
+        assert!(moved(&p), "set");
+        p.get(UI_SIZE);
+        assert!(!moved(&p), "get");
+        assert!(!p.set_if_absent(UI_SIZE, "large").unwrap());
+        assert!(!moved(&p), "a migration that wrote nothing");
+        assert!(p.set_if_absent(CLIPS_BANG, "1").unwrap());
+        assert!(moved(&p), "a migration that wrote");
+        p.remove(UI_SIZE).unwrap();
+        assert!(moved(&p), "remove");
     }
 
     /// The startup sweep reads this before anything can write it. An absent key

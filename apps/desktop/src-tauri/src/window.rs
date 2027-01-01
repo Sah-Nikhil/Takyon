@@ -211,6 +211,23 @@ pub fn content_height(shape: Shape) -> u32 {
     with_menu + banner(shape)
 }
 
+/// How tall the window itself is for a shape (v0.20).
+///
+/// Compact's list keeps the tallest it can need, so typing never resizes:
+/// resizing the webview cost about 7 ms a keystroke. [`clip`] cuts the slack
+/// off. macOS has no clip, so there the window still follows its content.
+fn native_height(shape: Shape) -> u32 {
+    if cfg!(not(windows)) || shape.view.is_some() || shape.expanded {
+        return content_height(shape);
+    }
+    let fullest = Shape {
+        rows: MAX_VISIBLE_ROWS as usize + 1,
+        calc_card: true,
+        ..shape
+    };
+    content_height(fullest)
+}
+
 /// Extra height the hotkey-failure banner needs, or 0 when there is none.
 fn banner(shape: Shape) -> u32 {
     if shape.banner_height > 0 {
@@ -222,27 +239,25 @@ fn banner(shape: Shape) -> u32 {
 
 /// Record the measured banner height and resize. Zero means no banner.
 pub fn set_banner(app: &AppHandle, height: u32) {
-    let shape = {
+    {
         let mut guard = SHAPE.lock().unwrap_or_else(|e| e.into_inner());
         if guard.banner_height == height {
             return;
         }
         guard.banner_height = height;
-        *guard
-    };
-    apply(app, shape);
+    }
+    apply(app);
 }
 
 /// Record a new row count and resize.
 pub fn set_rows(app: &AppHandle, rows: usize, indexing: bool, calc_card: bool) {
-    let shape = {
+    {
         let mut guard = SHAPE.lock().unwrap_or_else(|e| e.into_inner());
         guard.rows = rows;
         guard.indexing = indexing;
         guard.calc_card = calc_card;
-        *guard
-    };
-    apply(app, shape);
+    }
+    apply(app);
 }
 
 /// Record the action menu opening or closing, and resize.
@@ -250,17 +265,16 @@ pub fn set_rows(app: &AppHandle, rows: usize, indexing: bool, calc_card: bool) {
 /// Four actions need ~200px against a 120px window, so without this the last two
 /// are cut off. Invisible in the browser, which has no window to clip.
 pub fn set_menu(app: &AppHandle, actions: Option<usize>) {
-    let shape = {
+    {
         let mut guard = SHAPE.lock().unwrap_or_else(|e| e.into_inner());
         guard.menu_actions = actions;
-        *guard
-    };
-    apply(app, shape);
+    }
+    apply(app);
 }
 
 /// Open or close a full-window View, and resize.
 pub fn set_view(app: &AppHandle, view: Option<View>) {
-    let shape = {
+    {
         let mut guard = SHAPE.lock().unwrap_or_else(|e| e.into_inner());
         if guard.view == view {
             return;
@@ -274,9 +288,8 @@ pub fn set_view(app: &AppHandle, view: Option<View>) {
             guard.calc_card = false;
             guard.menu_actions = None;
         }
-        *guard
-    };
-    apply(app, shape);
+    }
+    apply(app);
 }
 
 /// Whether a full-window View is open.
@@ -330,7 +343,7 @@ fn pinned_now() -> bool {
 /// ADR-0001: the Palette opens empty. A shape still describing eight rows would
 /// flash an empty shadowed box on the next summon, then snap shut.
 pub fn reset_shape(app: &AppHandle) {
-    let shape = {
+    {
         let mut guard = SHAPE.lock().unwrap_or_else(|e| e.into_inner());
         // The banner survives: hiding does not un-take the hotkey, so it is drawn
         // again on the next show and clearing its height would clip it.
@@ -340,9 +353,8 @@ pub fn reset_shape(app: &AppHandle) {
             banner_height: guard.banner_height,
             ..Shape::default()
         };
-        *guard
-    };
-    apply(app, shape);
+    }
+    apply(app);
 }
 
 /// The interface zoom and where to open, cached out of `settings.db`.
@@ -395,17 +407,58 @@ fn scaled(height: u32) -> u32 {
 /// Resize the Palette after the interface size changed, without waiting for a
 /// keystroke to reshape it.
 pub fn rescale(app: &AppHandle) {
-    let shape = *SHAPE.lock().unwrap_or_else(|e| e.into_inner());
-    apply(app, shape);
+    apply(app);
 }
 
-/// Resize the Palette to fit `shape`.
+/// Height [`clip`] last left visible, physical pixels. 0 = nothing cut.
 ///
+/// An atomic, never a lock: `SetWindowRgn` sends messages that can come back
+/// into this file before it returns.
+#[cfg(windows)]
+static CLIPPED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Cut the window to its top `keep` pixels, input and paint alike, so the empty
+/// part below the content is not there to click. None = the whole window.
+#[cfg(windows)]
+pub fn clip(hwnd: windows::Win32::Foundation::HWND, keep: Option<u32>) -> bool {
+    use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, SetWindowRgn};
+    unsafe {
+        let region = match keep {
+            // Wider than any window, so only the height can ever be out of date.
+            Some(h) => {
+                let region = CreateRectRgn(0, 0, i32::from(i16::MAX), h as i32);
+                // Null would mean "no region", which shows the empty part.
+                if region.is_invalid() {
+                    return false;
+                }
+                Some(region)
+            }
+            None => None,
+        };
+        let set = SetWindowRgn(hwnd, region, true) != 0;
+        if let (false, Some(region)) = (set, region) {
+            // The window owns a region once it is set, and only then.
+            let _ = DeleteObject(region.into());
+        }
+        set
+    }
+}
+
+/// Fit the Palette to the latest [`Shape`].
+///
+/// On the window's own thread, at once when already there: the Windows key and
+/// the color picker call from others, and a resize must not overtake a clip.
+fn apply(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || fit(&handle));
+}
+
 /// **Snap, never tween** (TBC-0006): a tween reads as instability once height
 /// changes every keystroke, and competes for the 30 ms budget's frames. Height
 /// only — re-centring per keystroke would look like drift.
-fn apply(app: &AppHandle, shape: Shape) {
+fn fit(app: &AppHandle) {
     let Some(win) = palette(app) else { return };
+    let shape = *SHAPE.lock().unwrap_or_else(|e| e.into_inner());
     // Stamped in here rather than written into `SHAPE` by every mutator: the mode
     // is a preference, not something a query produced, and this is the one place
     // every path already funnels through.
@@ -413,7 +466,7 @@ fn apply(app: &AppHandle, shape: Shape) {
         expanded: expanded(),
         ..shape
     };
-    let height = scaled(content_height(shape));
+    let height = scaled(native_height(shape));
 
     let Ok(size) = win.inner_size() else { return };
     let Ok(scale) = win.scale_factor() else {
@@ -422,15 +475,34 @@ fn apply(app: &AppHandle, shape: Shape) {
     // Physical pixels, because that is what `inner_size` reports. Rounded, not
     // truncated: at 125% a logical 68 is 85 physical, and truncating would fail
     // the comparison every time and resize on every keystroke.
-    let target = (height as f64 * scale).round() as u32;
-    if size.height == target {
-        return;
+    let physical = |logical: u32| (logical as f64 * scale).round() as u32;
+    let target = physical(height);
+    if size.height != target {
+        let _ = win.set_size(tauri::LogicalSize::new(
+            size.width as f64 / scale,
+            height as f64,
+        ));
     }
 
-    let _ = win.set_size(tauri::LogicalSize::new(
-        size.width as f64 / scale,
-        height as f64,
-    ));
+    #[cfg(windows)]
+    {
+        use std::sync::atomic::Ordering::Relaxed;
+        let content = physical(scaled(content_height(shape)));
+        let keep = (content < target).then_some(content);
+        if CLIPPED.load(Relaxed) != keep.unwrap_or(0) {
+            let Ok(hwnd) = win.hwnd() else { return };
+            if clip(hwnd, keep) {
+                CLIPPED.store(keep.unwrap_or(0), Relaxed);
+            }
+        }
+    }
+}
+
+/// Fit again once Windows has finished changing the scale. Deferred: the event
+/// comes before the window takes its new size.
+pub fn refit_soon(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || rescale(&app));
 }
 
 /// Emitted when the Palette becomes visible. Must match `EVENT_SHOW` in
@@ -450,6 +522,8 @@ pub const NO_FOCUS_STEAL_ENV: &str = "TAKYON_NO_FOCUS_STEAL";
 pub struct ShowPayload {
     pub show_id: u64,
     pub no_focus_steal: bool,
+    /// `Prefs::revision`. The Palette rereads its settings when this moved.
+    pub settings_rev: u64,
     /// The update row to draw on the empty line (ADR-0040).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<crate::update::Notice>,
@@ -518,7 +592,10 @@ pub fn show(app: &AppHandle, bench: &Bench) {
         return;
     };
 
+    TRIM.cancel();
     place_on_cursor_monitor(app, &win);
+    // Clip and height are physical pixels, and the monitor may have a new scale.
+    rescale(app);
 
     // Expanded has a fixed-height row; Compact keeps its one-line height.
     // Counted: a What's-new row retires after `update::WHATS_NEW_SHOWS` shows.
@@ -536,18 +613,27 @@ pub fn show(app: &AppHandle, bench: &Bench) {
         turns.set_visible(true);
     }
 
-    if !no_focus_steal() {
-        take_foreground(&win);
-    }
-
+    // Before the foreground, which takes about 17 ms: the page renders while
+    // Windows hands focus over, instead of after (v0.20).
     let _ = win.emit(
         EVENT_SHOW,
         ShowPayload {
             show_id,
             no_focus_steal: no_focus_steal(),
+            settings_rev: app
+                .try_state::<std::sync::Arc<crate::prefs::Prefs>>()
+                .map_or(0, |p| p.revision()),
             notice,
         },
     );
+
+    if !no_focus_steal() {
+        take_foreground(&win);
+        #[cfg(windows)]
+        if is_foreground(&win) {
+            bench.keyboard_ready();
+        }
+    }
 }
 
 /// Focus the Palette, through the signed helper if the cheap path fails.
@@ -591,7 +677,42 @@ pub fn hide(app: &AppHandle, reason: &str) {
     let _ = win.emit(EVENT_HIDE, ());
 
     #[cfg(windows)]
-    trim_working_set_async();
+    trim_later(app);
+}
+
+/// How long the Palette stays hidden before its memory is given back.
+///
+/// The next show faults every trimmed page in again, and a launcher is often
+/// reopened at once. Long enough to skip those, short enough to stay small.
+pub const TRIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Which hide a waiting trim belongs to. Any later show or hide outdates it.
+struct TrimClock(std::sync::atomic::AtomicU64);
+
+static TRIM: TrimClock = TrimClock(std::sync::atomic::AtomicU64::new(0));
+
+impl TrimClock {
+    fn schedule(&self) -> u64 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+    fn cancel(&self) {
+        self.schedule();
+    }
+    // Nothing trims elsewhere.
+    #[cfg(any(windows, test))]
+    fn is_due(&self, ticket: u64) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == ticket
+    }
+}
+
+#[cfg(windows)]
+fn trim_later(app: &AppHandle) {
+    let app = app.clone();
+    let ticket = TRIM.schedule();
+    std::thread::spawn(move || {
+        std::thread::sleep(TRIM_AFTER);
+        trim_working_set(&app, ticket);
+    });
 }
 
 /// Close the Turn gate, stop every `!s`, kill every Agent tree. Never blocks.
@@ -697,15 +818,20 @@ fn is_foreground(win: &WebviewWindow) -> bool {
 /// ADR-0003's memory lives in WebView2's browser, renderer and GPU descendants, not
 /// ours. A *hint*: Windows may refuse; pages soft-fault back on show (TBC-0002: 5-15 ms).
 #[cfg(windows)]
-fn trim_working_set_async() {
-    // Off the hide path on purpose. Enumerating the process table costs a couple
-    // of milliseconds, and hide must feel instant even though nobody is looking at
-    // the window any more: the next keystroke can arrive immediately.
-    std::thread::spawn(|| {
-        for pid in process_tree(std::process::id()) {
-            trim_pid(pid);
+fn trim_working_set(app: &AppHandle, ticket: u64) {
+    if !TRIM.is_due(ticket) {
+        return;
+    }
+    for pid in process_tree(std::process::id()) {
+        // Again for each: a show can land while the tree is being walked.
+        if !TRIM.is_due(ticket) {
+            return;
         }
-    });
+        trim_pid(pid);
+    }
+    if let Some(bench) = app.try_state::<Bench>() {
+        bench.record("trimmed", 0.0);
+    }
 }
 
 #[cfg(windows)]
@@ -1138,11 +1264,62 @@ mod tests {
         );
     }
 
-    /// v0.10: a View outranks Expanded, in that order and not the other one.
-    ///
-    /// The easy mistake is to branch on Expanded first, which leaves the Chat
-    /// Surface 520px tall instead of 560 — visible only as a slightly short
-    /// conversation, and only for people who use both features.
+    /// The point of v0.20's fixed window: nothing typed changes its height.
+    #[cfg(windows)]
+    #[test]
+    fn v0_20_typing_in_compact_never_changes_the_window_height() {
+        let empty = native_height(Shape::default());
+        for rows in 0..=12 {
+            for calc_card in [false, true] {
+                for menu_actions in [None, Some(4)] {
+                    let shape = Shape {
+                        rows,
+                        calc_card,
+                        menu_actions,
+                        ..Shape::default()
+                    };
+                    assert_eq!(native_height(shape), empty, "{rows} rows");
+                    assert!(content_height(shape) <= empty, "{rows} rows are cut off");
+                }
+            }
+        }
+    }
+
+    /// Views and Expanded fill their window, so there is nothing to clip. The
+    /// banner adds to both, or the clip would cut it off.
+    #[test]
+    fn v0_20_only_compact_has_slack_and_the_banner_still_counts() {
+        let view = Shape {
+            view: Some(View::Ask),
+            ..Shape::default()
+        };
+        assert_eq!(native_height(view), content_height(view));
+        assert_eq!(
+            native_height(expanded_shape(3)),
+            content_height(expanded_shape(3))
+        );
+        let warned = Shape {
+            banner_height: 40,
+            ..Shape::default()
+        };
+        assert_eq!(
+            native_height(warned),
+            native_height(Shape::default()) + 40 + BANNER_MARGIN
+        );
+    }
+
+    #[test]
+    fn v0_20_a_trim_is_dropped_once_the_palette_is_shown_or_hidden_again() {
+        let clock = TrimClock(Default::default());
+        let first = clock.schedule();
+        assert!(clock.is_due(first));
+        clock.cancel();
+        assert!(!clock.is_due(first), "shown again");
+        let second = clock.schedule();
+        let third = clock.schedule();
+        assert!(!clock.is_due(second) && clock.is_due(third), "hidden twice");
+    }
+
     #[test]
     fn v0_19_the_awake_view_is_small_and_leaves_expanded_alone() {
         let mut shape = expanded_shape(3);
@@ -1152,6 +1329,11 @@ mod tests {
         assert_eq!(content_height(shape), AWAKE_VIEW_HEIGHT);
     }
 
+    /// v0.10: a View outranks Expanded, in that order and not the other one.
+    ///
+    /// The easy mistake is to branch on Expanded first, which leaves the Chat
+    /// Surface 520px tall instead of 560 — visible only as a slightly short
+    /// conversation, and only for people who use both features.
     #[test]
     fn v0_10_a_view_still_wins_over_expanded() {
         let mut shape = expanded_shape(8);

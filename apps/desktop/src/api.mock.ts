@@ -309,10 +309,19 @@ export function setAgentSignedOut(kind: AgentKind) {
  * without this the Palette in the dev server would never receive the event that
  * clears and focuses it.
  */
-export function emitShow(noFocusSteal = true) {
+/** How often the settings were read, for the shows that must not read them. */
+let settingsReads = 0;
+export const settingsReadCount = () => settingsReads;
+
+/**
+ * `settingsRev` defaults to a new number, so a test that changed a setting sees
+ * it. Pass the same one twice to say nothing was written in between.
+ */
+export function emitShow(noFocusSteal = true, settingsRev = nextShowId) {
   const payload: ShowPayload = {
     showId: nextShowId++,
     noFocusSteal,
+    settingsRev,
     ...(updateNoticeState ? { notice: updateNoticeState } : {}),
   };
   for (const l of showListeners) l(payload);
@@ -1716,7 +1725,10 @@ export const mock = {
     if (autostartFailure !== null) throw new Error(autostartFailure);
     lastAutostart = on;
   },
-  settingsSnapshot: async (): Promise<SettingsSnapshot> => snapshot,
+  settingsSnapshot: async (): Promise<SettingsSnapshot> => {
+    settingsReads++;
+    return snapshot;
+  },
   setReduceMotion: async (on: boolean) => {
     // Same order as autostart: refused first, written second, so a test cannot
     // pass against a mock that lies in the same direction as the bug.

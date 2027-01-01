@@ -24,6 +24,9 @@ pub struct Bench {
     /// show is never acknowledged, which happens on every dismissal faster than a
     /// frame, i.e. routinely.
     open_show: Mutex<Option<(u64, Instant)>>,
+    /// When the newest show was asked for. Kept after its paint: the keyboard
+    /// arrives later (v0.20).
+    asked: Mutex<Option<Instant>>,
     /// The newest keystroke awaiting a painted Entry list, by sequence number.
     ///
     /// Separate from `open_show` because the two spans overlap: a query is issued
@@ -55,6 +58,7 @@ impl Bench {
         Self {
             log,
             open_show: Mutex::new(None),
+            asked: Mutex::new(None),
             open_query: Mutex::new(None),
             next_id: AtomicU64::new(1),
             started,
@@ -70,9 +74,20 @@ impl Bench {
     pub fn mark_show(&self) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         if self.enabled() {
-            *self.open_show.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, Instant::now()));
+            let now = Instant::now();
+            *self.open_show.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, now));
+            *self.asked.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
         }
         id
+    }
+
+    /// The Palette holds the foreground, so typing reaches it. Separate from the
+    /// first pixel, which no longer waits for it.
+    pub fn keyboard_ready(&self) {
+        let asked = self.asked.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(at) = asked {
+            self.record("show_to_keyboard", at.elapsed().as_secs_f64() * 1000.0);
+        }
     }
 
     /// Called when the frontend reports that the frame for `id` has been painted.

@@ -993,6 +993,8 @@ pub fn run() {
             // first show: all three sit on latency paths and must never reach
             // SQLite there.
             window::cache_layout_prefs(&prefs);
+            // The configured height is one input row; this is the real one.
+            window::rescale(&handle);
             app.manage(Arc::new(pipeline));
             // Empty at startup: a Turn only exists once someone asks for one.
             // The shared bench, so the `!c` row names the Agent a Turn will ask.
@@ -1248,6 +1250,11 @@ pub fn run() {
                     if window::should_hide_on_focus_loss(&app) {
                         window::hide(&app, "focus loss");
                     }
+                }
+                // Dragged or moved to a monitor with another scale: the clip is
+                // in physical pixels and would cut the content (v0.20).
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    window::refit_soon(win.app_handle());
                 }
                 // ADR-0003: the Palette is hidden, never destroyed. The window has
                 // no close button, but Alt+F4 still asks — and honouring it would

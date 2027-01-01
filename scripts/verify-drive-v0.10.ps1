@@ -41,6 +41,14 @@ Add-Type -Namespace Takyon -Name Drive10 -MemberDefinition @'
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // v0.20: Compact keeps one tall window and a region cuts it to its content.
+  [DllImport("user32.dll")] public static extern int GetWindowRgnBox(IntPtr h, out RECT r);
+  public static bool VisibleRect(IntPtr h, out RECT r) {
+    RECT cut;
+    if (!GetWindowRect(h, out r)) return false;
+    if (GetWindowRgnBox(h, out cut) > 1) r.Bottom = System.Math.Min(r.Bottom, r.Top + cut.Bottom);
+    return true;
+  }
   [DllImport("user32.dll", SetLastError=true)] public static extern void keybd_event(byte vk, byte sc, uint f, System.UIntPtr x);
   public struct RECT { public int Left, Top, Right, Bottom; }
 '@
@@ -85,7 +93,7 @@ function Get-PaletteRect {
     [void][Takyon.Drive10]::GetWindowThreadProcessId($h, [ref]$owner)
     if ($owner -ne $proc.Id) { return $null }
     $r = New-Object Takyon.Drive10+RECT
-    if (-not [Takyon.Drive10]::GetWindowRect($h, [ref]$r)) { return $null }
+    if (-not [Takyon.Drive10]::VisibleRect($h, [ref]$r)) { return $null }
     return $r
 }
 

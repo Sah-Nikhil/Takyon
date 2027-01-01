@@ -184,9 +184,8 @@ pub fn settings_snapshot(prefs: tauri::State<'_, Arc<Prefs>>) -> Snapshot {
 
 /// Turn our own animations off, or back on.
 ///
-/// No event is emitted to the other window: the Palette re-reads the snapshot on
-/// every show, which is the guaranteed sync point and was already how the
-/// `localStorage` version stayed honest.
+/// No event is emitted to the other window: every show carries
+/// `Prefs::revision`, and the Palette rereads the snapshot when it moved.
 #[tauri::command]
 pub fn set_reduce_motion(on: bool, prefs: tauri::State<'_, Arc<Prefs>>) {
     if let Err(e) = prefs.set(prefs::UI_REDUCE_MOTION, if on { "1" } else { "0" }) {
