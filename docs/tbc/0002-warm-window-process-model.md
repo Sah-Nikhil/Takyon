@@ -329,3 +329,10 @@ only option that improves both axes at once, and the Bang/Source architecture
 (all of which lives in Rust) survives the change untouched. That's the reason to
 keep every Source, ranker and index behind Rust traits with no UI knowledge —
 it keeps this escape hatch cheap.
+
+## Amended at v0.20 — the trim waits
+
+Memory is given back once the Palette has stayed hidden for `window::TRIM_AFTER`
+(3 s) instead of at once, so a Palette reopened straight away faults nothing in.
+`bun run bench` times both cases. The idle RSS it reports is still the trough just
+after a trim: a prototype left hidden for 70 s had climbed back to about 100 MB.

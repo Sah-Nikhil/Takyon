@@ -303,16 +303,21 @@ export function setAgentSignedOut(kind: AgentKind) {
   );
 }
 
+/** How often the settings were read, for the shows that must not read them. */
+let settingsReads = 0;
+export const settingsReadCount = () => settingsReads;
+
 /**
- * Drive a show from a test or from the browser console. Exposed on `window` in
- * `main.tsx` when running outside Tauri — Playwright has no hotkey to press, so
- * without this the Palette in the dev server would never receive the event that
- * clears and focuses it.
+ * Drive a show from a test or the browser console, where no hotkey exists.
+ *
+ * `settingsRev` defaults to a new number, so a changed setting is read. Pass the
+ * same one twice to say nothing was written in between.
  */
-export function emitShow(noFocusSteal = true) {
+export function emitShow(noFocusSteal = true, settingsRev = nextShowId) {
   const payload: ShowPayload = {
     showId: nextShowId++,
     noFocusSteal,
+    settingsRev,
     ...(updateNoticeState ? { notice: updateNoticeState } : {}),
   };
   for (const l of showListeners) l(payload);
@@ -1716,7 +1721,10 @@ export const mock = {
     if (autostartFailure !== null) throw new Error(autostartFailure);
     lastAutostart = on;
   },
-  settingsSnapshot: async (): Promise<SettingsSnapshot> => snapshot,
+  settingsSnapshot: async (): Promise<SettingsSnapshot> => {
+    settingsReads++;
+    return snapshot;
+  },
   setReduceMotion: async (on: boolean) => {
     // Same order as autostart: refused first, written second, so a test cannot
     // pass against a mock that lies in the same direction as the bug.

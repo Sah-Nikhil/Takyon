@@ -69,3 +69,11 @@ The one thing the table under-priced: Expanded is not "Compact but taller". A
 fixed window answering an empty line with nothing is a hole, so it needed a first
 view (Frecency suggestions) and category headings to have something to be tall
 *for*. That is where most of the work went, and none of it was in the estimate.
+
+## Amended at v0.20 — the window stopped growing, the Palette did not
+
+Compact still looks content-sized. Underneath, the native window keeps the tallest
+height its list can need, and a window region cuts it to the content, for paint and
+clicks alike (`window::native_height`, `window::clip`). Resizing WebView2 on every
+keystroke cost about 7 ms at full speed and more on a slow CPU. Views and Expanded
+still fill their window, and macOS still resizes: it has no region.

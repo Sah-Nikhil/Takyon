@@ -43,6 +43,8 @@ export interface ShowPayload {
    * or inspecting the Palette in devtools destroys it every time.
    */
   noFocusSteal: boolean;
+  /** Moves whenever a setting is written. Same number as last time = nothing to reread. */
+  settingsRev: number;
   /** The update row for the empty line, read from memory in Rust (ADR-0040). */
   notice?: UpdateNotice;
 }

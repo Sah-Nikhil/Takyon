@@ -873,6 +873,22 @@ still opens whatever is called that, and the first-Entry budget holds.
 
 ---
 
+## v0.20 — Latency on slow CPUs
+
+**Goal:** Meet every budget in a laptop's Balance and eco modes, not only at full speed. Plan and numbers: [`docs/plans/v0.20-latency.md`](./docs/plans/v0.20-latency.md).
+
+- [x] The page renders while Windows hands over the keyboard, not after
+- [x] Compact never resizes its window while typing
+- [x] Settings reread only when one was written; memory given back 3 s after hiding
+- [x] First pixel and first Entry inside budget in Balance Mode
+- [ ] Cloak instead of hide, with the foreground given back
+- [ ] Register the hotkey before Tauri starts
+- [ ] Eco mode measured
+
+**Exit criteria:** Every budget passes in Balance Mode and in Windows' best-efficiency mode.
+
+---
+
 ## v1.0 — Ship
 
 - [ ] NSIS installer into `C:\Program Files\Takyon` (UIAccess needs a trusted location), code signing

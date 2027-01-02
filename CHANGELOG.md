@@ -16,6 +16,10 @@ change. A `**Still open.**` paragraph after the bullets says what is not done.
 `## Unreleased` collects work not yet released; rename it to the version when
 releasing, since `bun run release` publishes only a `## v{version}` section.
 
+## Unreleased
+
+- **Faster on slow CPUs.** With a laptop in a power-saving mode, results appear in about half the time as you type and the Palette opens sooner.
+
 ## v0.14.0 — Keep Awake and color picker
 
 - **Keep Awake.** Type `awake` to stop this PC sleeping until you turn it off, for a length like `2h`, or until a time like `4:30pm`. It can keep the screen on too, and the tray shows when it ends.

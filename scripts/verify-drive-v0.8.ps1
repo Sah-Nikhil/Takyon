@@ -42,6 +42,14 @@ Add-Type -Namespace Takyon -Name Drive9 -MemberDefinition @'
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // v0.20: Compact keeps one tall window and a region cuts it to its content.
+  [DllImport("user32.dll")] public static extern int GetWindowRgnBox(IntPtr h, out RECT r);
+  public static bool VisibleRect(IntPtr h, out RECT r) {
+    RECT cut;
+    if (!GetWindowRect(h, out r)) return false;
+    if (GetWindowRgnBox(h, out cut) > 1) r.Bottom = System.Math.Min(r.Bottom, r.Top + cut.Bottom);
+    return true;
+  }
   [DllImport("user32.dll", SetLastError=true)] public static extern void keybd_event(byte vk, byte sc, uint f, System.UIntPtr x);
   public struct RECT { public int Left, Top, Right, Bottom; }
 '@
@@ -76,7 +84,7 @@ function Get-Front {
     [void][Takyon.Drive9]::GetWindowThreadProcessId($h, [ref]$procId)
     $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
     $r = New-Object Takyon.Drive9+RECT
-    [void][Takyon.Drive9]::GetWindowRect($h, [ref]$r)
+    [void][Takyon.Drive9]::VisibleRect($h, [ref]$r)
     @{
         Handle = $h
         Name   = $(if ($p) { $p.ProcessName } else { "?" })
@@ -109,7 +117,7 @@ function Show-Palette {
 function Test-Painted([string]$Tag) {
     $f = Get-Front
     $r = New-Object Takyon.Drive9+RECT
-    [void][Takyon.Drive9]::GetWindowRect($f.Handle, [ref]$r)
+    [void][Takyon.Drive9]::VisibleRect($f.Handle, [ref]$r)
     $x = $r.Left + 40; $y = $r.Top + 90
     $w = ($r.Right - $r.Left) - 80; $h = ($r.Bottom - $r.Top) - 130
     if ($w -le 0 -or $h -le 0) { Write-Warning "${Tag}: window too small to sample"; return $false }

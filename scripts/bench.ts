@@ -20,6 +20,9 @@ import { cargoTargetDir } from "./lib/cargo-target-dir";
 const ROOT = resolve(import.meta.dir, "..");
 const RESULTS = join(ROOT, "bench", "results");
 
+/** Shows measured after the working set was trimmed. */
+const TRIMMED_SHOWS = 5;
+
 /** IMPLEMENTATION_PLAN.md §10. The `!e` p95 budget arrives with file search at v0.7. */
 const BUDGETS = {
   show_to_first_pixel: { ms: 50, label: "Hotkey to first pixel" },
@@ -172,6 +175,7 @@ async function main() {
 
   let failed = false;
   let entryFailed = false;
+  let trimmedFailed = false;
   try {
     await waitFor(
       logPath,
@@ -220,10 +224,28 @@ async function main() {
         await show(ROOT, logPath, warmup + i, args);
         await typeOneEntry(ROOT, logPath, i);
         await hide(ROOT);
-        // Long enough for the trim thread to finish, so the next show pays the
-        // page faults the model says it should.
+        // Reopened at once, so nothing was trimmed: `TRIMMED_SHOWS` pays for that.
         await sleep(250);
         process.stdout.write(`\r  shows: ${i + 1}/${args.runs}`);
+      }
+      process.stdout.write("\n\n");
+
+      // The slower half since v0.20: hidden past `window::TRIM_AFTER` (3 s), so
+      // the memory was given back and this show faults it in again.
+      let trims = readLog(logPath).filter((e) => e.event === "trimmed").length;
+      for (let i = 0; i < TRIMMED_SHOWS; i++) {
+        // Seen to happen, not assumed from the clock: an untrimmed show is fast
+        // and would pass for the slow one.
+        await waitFor(
+          logPath,
+          (r) => r.filter((e) => e.event === "trimmed").length > trims,
+          8_000,
+          "the memory to be given back after a hide",
+        );
+        trims = readLog(logPath).filter((e) => e.event === "trimmed").length;
+        await show(ROOT, logPath, warmup + args.runs + i, args);
+        await hide(ROOT);
+        process.stdout.write(`\r  shows after a trim: ${i + 1}/${TRIMMED_SHOWS}`);
       }
       process.stdout.write("\n\n");
     }
@@ -234,17 +256,19 @@ async function main() {
     }
 
     // Settle before measuring memory: the trim happens on a background thread
-    // after hide, and reading immediately would measure the untrimmed state.
-    await sleep(3000);
+    // 3 s after hide, and reading before it would measure the untrimmed state.
+    await sleep(5000);
     const mem = JSON.parse(
       await powershell(join(ROOT, "scripts", "bench-mem.ps1"), ["-RootPid", String(child.pid)]),
     ) as { processes: number; workingSet: number; privateBytes: number };
 
     const rows = readLog(logPath);
-    const shows = rows
+    const counted = rows
       .filter((r) => r.event === "show_to_first_pixel")
       .slice(warmup)
       .map((r) => r.ms);
+    const shows = args.idle > 0 ? counted : counted.slice(0, args.runs);
+    const trimmed = args.idle > 0 ? [] : counted.slice(args.runs);
     const startup = rows.find((r) => r.event === "start_to_hotkey_ready")?.ms ?? NaN;
     const rssMb = mem.workingSet / 1024 / 1024;
     const privMb = mem.privateBytes / 1024 / 1024;
@@ -262,6 +286,23 @@ async function main() {
     console.log(`${BUDGETS.show_to_first_pixel.label} (budget ${BUDGETS.show_to_first_pixel.ms} ms)`);
     console.log(`  n=${s.n}  min ${fmt(s.min)}  p50 ${fmt(s.p50)}  p95 ${fmt(s.p95)}  max ${fmt(s.max)}  ms`);
     console.log(`  ${verdict(s.p95, BUDGETS.show_to_first_pixel.ms)} on p95\n`);
+
+    // No budget yet: the page no longer waits for the keyboard, so a slow
+    // handover would otherwise show nowhere (v0.20).
+    const keyboard = rows.filter((r) => r.event === "show_to_keyboard").map((r) => r.ms);
+    if (keyboard.length > 0) {
+      const k = stats(keyboard);
+      console.log("Hotkey to keyboard focus (no budget)");
+      console.log(`  n=${k.n}  p50 ${fmt(k.p50)}  p95 ${fmt(k.p95)}  max ${fmt(k.max)}  ms\n`);
+    }
+
+    if (trimmed.length > 0) {
+      const t = stats(trimmed);
+      console.log("The same, after the memory was given back");
+      console.log(`  n=${t.n}  min ${fmt(t.min)}  p50 ${fmt(t.p50)}  max ${fmt(t.max)}  ms`);
+      console.log(`  ${verdict(t.max, BUDGETS.show_to_first_pixel.ms)} on max\n`);
+      trimmedFailed = t.max > BUDGETS.show_to_first_pixel.ms;
+    }
 
     console.log(`${BUDGETS.start_to_hotkey_ready.label} (budget ${BUDGETS.start_to_hotkey_ready.ms} ms)`);
     console.log(`  ${fmt(startup)} ms   ${verdict(startup, BUDGETS.start_to_hotkey_ready.ms)}`);
@@ -309,6 +350,7 @@ async function main() {
     failed =
       s.p95 > BUDGETS.show_to_first_pixel.ms ||
       rssMb > BUDGETS.idle_rss_mb.mb ||
+      trimmedFailed ||
       entryFailed;
   } finally {
     // The Palette is a hidden window with no taskbar button, so a bench run that
