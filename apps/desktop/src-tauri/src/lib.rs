@@ -1070,7 +1070,9 @@ pub fn run() {
             let focus_prefs = prefs.clone();
             let focus_prefs_icons = prefs.clone();
             std::thread::spawn(move || {
-                // First, so a Strict session survives a reboot before anything
+                // An update restarts Takyon, and the PC must not sleep for it.
+                awake::ipc::resume(&deferred);
+                // Then, so a Strict session survives a reboot before anything
                 // slower runs: right after the hotkey (ADR-0036).
                 if focus.resume_running() {
                     if let Ok(mut page) = focus_page.lock() {

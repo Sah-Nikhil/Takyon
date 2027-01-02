@@ -251,8 +251,8 @@ _Avoid_: snooze, suspend, break mode
 
 **Keep Awake**:
 Holding off this PC's idle sleep, and optionally its screen's, until turned off or
-until a set time. Independent of any Focus session, never stored, and off when
-Takyon quits.
+until a set time. Independent of any Focus session. Taken up again when Takyon
+restarts, until it ends or is turned off.
 _Avoid_: caffeine, awake mode, stay-awake session, power mode
 
 ### Color picker

@@ -58,11 +58,19 @@ fn deadline(text: &str) -> Result<Option<u64>, String> {
 pub fn manage(app: &AppHandle, prefs: Arc<Prefs>) {
     let handle = app.clone();
     app.manage(Arc::new(Awake::new(Arc::new(move |status| {
+        super::remember(&prefs, status);
         let clock = Clock::system();
         let line = tray_line(status, &clock.local, clock.hour24);
         crate::tray::set_awake(&handle, line.as_deref());
         let _ = handle.emit(EVENT_AWAKE, View::of(status, &prefs));
     }))));
+}
+
+/// Take up what the last run left on. After the tray exists, and never on the
+/// main thread: starting waits on Awake's own.
+pub fn resume(app: &AppHandle) {
+    let awake = app.state::<Arc<Awake>>();
+    super::resume(&awake, &app.state::<Arc<Prefs>>(), now_ms());
 }
 
 #[tauri::command]
