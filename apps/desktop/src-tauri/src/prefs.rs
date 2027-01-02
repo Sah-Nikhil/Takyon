@@ -200,6 +200,10 @@ pub const FOCUS_ICONS_FETCHED: &str = "focus.icons_fetched";
 /// Whether Keep Awake holds the screen on too. `"1"`/`"0"`, default off.
 pub const AWAKE_SCREEN: &str = "awake.screen";
 
+/// The running Keep Awake session, absent when off: `"until-off"`, or its end
+/// in ms since the epoch. Read at startup, so an update or a reboot keeps it.
+pub const AWAKE_SESSION: &str = "awake.session";
+
 /// Whether tapping the Windows key opens the Palette (v0.10). Default off.
 ///
 /// Not an accelerator: the Windows key is a modifier, so this arms a

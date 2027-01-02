@@ -881,7 +881,7 @@ still opens whatever is called that, and the first-Entry budget holds.
 - [x] Compact never resizes its window while typing
 - [x] Settings reread only when one was written; memory given back 3 s after hiding
 - [x] First pixel and first Entry inside budget in Balance Mode
-- [ ] Cloak instead of hide, with the foreground given back
+- [x] ~~Cloak instead of hide~~ — not planned: some 30 ms sooner to type, against a hidden window that can keep the keyboard
 - [ ] Register the hotkey before Tauri starts
 - [ ] Eco mode measured
 

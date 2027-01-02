@@ -16,9 +16,10 @@ change. A `**Still open.**` paragraph after the bullets says what is not done.
 `## Unreleased` collects work not yet released; rename it to the version when
 releasing, since `bun run release` publishes only a `## v{version}` section.
 
-## Unreleased
+## v0.14.1 — Faster on slow CPUs
 
 - **Faster on slow CPUs.** With a laptop in a power-saving mode, results appear in about half the time as you type and the Palette opens sooner.
+- **Keep Awake survives a restart.** It carries on after an update, a restart of Takyon or a reboot, until its time is up or you turn it off.
 
 ## v0.14.0 — Keep Awake and color picker
 
